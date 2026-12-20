@@ -108,6 +108,99 @@ def bera(num, label):
     return out
 
 
+# ---------------- Manteau neigeux (analyse déduite des modèles + BERA) ----------------
+MH = "temperature_2m,snowfall,rain,wind_gusts_10m,wind_direction_10m,freezing_level_height,snow_depth,cloud_cover"
+COMPASS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
+
+
+def compass(deg):
+    return None if deg is None else COMPASS[int((deg % 360) / 45 + 0.5) % 8]
+
+
+def snowpack(elev, label, today):
+    j = get(f"https://api.open-meteo.com/v1/forecast?latitude={LAT}&longitude={LON}&elevation={elev}"
+            f"&models=best_match&past_days=14&forecast_days=3&timezone=Europe/Paris&hourly={MH}")["hourly"]
+    byday = {}
+    for i, t in enumerate(j["time"]):
+        byday.setdefault(t[:10], []).append({k: j[k][i] for k in j if k != "time"})
+    days = []
+    for d, hs in sorted(byday.items()):
+        f = lambda k: [x[k] for x in hs if x[k] is not None]
+        snow = sum(f("snowfall")); rain = sum(f("rain"))
+        temps = f("temperature_2m"); gust = f("wind_gusts_10m"); cc = f("cloud_cover")
+        snowing = [x for x in hs if (x["snowfall"] or 0) > 0.05]
+        wsnow = [x["wind_gusts_10m"] for x in snowing if x["wind_gusts_10m"] is not None]
+        dirs = [x["wind_direction_10m"] for x in snowing if x["wind_direction_10m"] is not None]
+        depth = [x["snow_depth"] for x in hs if x["snow_depth"] is not None]
+        days.append(dict(date=d, future=d > today, today=d == today, snow=r1(snow), rain=r1(rain),
+                         tmin=r1(min(temps)) if temps else None, tmax=r1(max(temps)) if temps else None,
+                         gust=r1(max(gust), 0) if gust else None, cloud=r1(sum(cc) / len(cc), 0) if cc else None,
+                         zero=r1(max(f("freezing_level_height")), 0) if f("freezing_level_height") else None,
+                         snow_wind=r1(sum(wsnow) / len(wsnow), 0) if wsnow else None,
+                         snow_dir=compass(sum(dirs) / len(dirs)) if dirs else None,
+                         depth_cm=r1(depth[-1] * 100, 0) if depth else None))
+    past = [d for d in days if not d["future"]]
+    # --- épisodes qui construisent le manteau (du plus ancien au plus récent) ---
+    layers = []
+    for d in past:
+        notes = []
+        if d["snow"] >= 3:
+            kind = "chute"
+            txt = f"{d['snow']:.0f} cm de neige"
+            if d["snow_wind"] and d["snow_wind"] >= 50:
+                kind = "plaque"
+                txt += f" avec vent fort ({d['snow_wind']:.0f} km/h en rafales" + (f", {d['snow_dir']}" if d["snow_dir"] else "") + ") : plaques à vent probables"
+            elif d["snow_wind"] and d["snow_wind"] >= 30:
+                txt += " avec vent modéré, neige un peu tassée"
+            else:
+                txt += " par temps calme : neige légère, bien posée"
+            layers.append(dict(date=d["date"], kind=kind, text=txt))
+        if d["rain"] >= 1:
+            layers.append(dict(date=d["date"], kind="pluie", text=f"pluie jusqu'à cette altitude ({d['rain']:.0f} mm) : neige lourde, croûte de regel ensuite"))
+        elif d["tmax"] is not None and d["tmax"] >= 1 and d["snow"] < 3:
+            layers.append(dict(date=d["date"], kind="redoux", text=f"redoux ({d['tmax']:+.0f}°C) : surface ramollie, croûte de regel à la nuit"))
+        if d["snow"] < 1 and d["tmin"] is not None and d["tmin"] <= -10 and (d["cloud"] or 100) < 40:
+            layers.append(dict(date=d["date"], kind="froid", text=f"ciel clair et très froid ({d['tmin']:.0f}°C) : grains fragiles (givre) possibles surtout en versant nord"))
+    # --- cumuls ---
+    def cum(n):
+        return r1(sum(d["snow"] for d in past[-n:]), 0)
+    nxt = [d for d in days if d["future"]]
+    out = dict(label=label, elev=elev, days=days, layers=layers[-8:],
+               cum=dict(h24=cum(1), h72=cum(3), d7=cum(7), d14=cum(14), next72=r1(sum(d["snow"] for d in nxt[:3]) + (next((d["snow"] for d in days if d["today"]), 0) if False else 0), 0)),
+               depth_now=next((d["depth_cm"] for d in days if d["today"]), None),
+               depth_7=past[-8]["depth_cm"] if len(past) >= 8 else None,
+               zero_now=next((d["zero"] for d in days if d["today"]), None))
+    return out
+
+
+def manteau_synthese(m_hi, m_mid, be):
+    """Lecture lisible du manteau : problèmes avalancheux + conseil. Basée sur les modèles + BERA (qui fait foi)."""
+    pts, probs = [], []
+    hi = m_hi["cum"]
+    txt = " ".join(str(be.get(k, "")) for k in ("stability", "spontaneous", "triggered", "quality")).lower()
+    if "plaque" in txt or any(l["kind"] == "plaque" for l in m_hi["layers"][-3:]):
+        probs.append(dict(name="Plaques à vent", level="high" if "facilement" in txt or "nombreuses" in txt else "mid",
+                          text="Neige soufflée accumulée dans les versants sous le vent et jusque loin des crêtes. Se déclenche facilement, parfois au passage d'un seul skieur."))
+    if hi["h72"] >= 30 or "neige fraiche" in txt or "neige fraîche" in txt:
+        probs.append(dict(name="Neige fraîche", level="high" if hi["h72"] >= 50 else "mid",
+                          text=f"{hi['h72']:.0f} cm en 3 jours vers 2700 m. Les pentes raides peuvent purger en coulées, surtout pendant et juste après les chutes."))
+    if any(l["kind"] in ("pluie", "redoux") for l in m_mid["layers"]) and hi["h72"] >= 15:
+        probs.append(dict(name="Neige fraîche sur croûte", level="mid",
+                          text="La neige tombée récemment repose sur une surface qui a ramolli puis regelé : l'adhérence entre les deux couches est à vérifier."))
+    if any(l["kind"] == "froid" for l in m_hi["layers"]) and (m_hi["depth_now"] or 99) < 80:
+        probs.append(dict(name="Couche fragile persistante", level="mid",
+                          text="Période froide et claire sur un manteau peu épais : des grains sans cohésion peuvent s'être formés en profondeur, surtout en versant nord."))
+    if "humide" in txt or "mouillée" in txt:
+        probs.append(dict(name="Neige humide", level="mid", text="Avec le redoux, coulées et avalanches humides possibles l'après-midi."))
+    if not probs:
+        pts.append("Rien de marquant ne ressort du manteau d'après les modèles. Consulte quand même le bulletin.")
+    if hi["next72"] >= 20:
+        pts.append(f"Environ {hi['next72']:.0f} cm de neige encore attendus sur 3 jours en altitude : le manteau va continuer à se charger.")
+    elif hi["h24"] <= 1 and hi["h72"] >= 20:
+        pts.append("Pas de chute récente : le manteau peut se stabiliser peu à peu, mais les plaques déjà formées restent sensibles quelques jours.")
+    return dict(problems=probs, notes=pts)
+
+
 # ---------------- Weather ----------------
 def pack(model, elev):
     j = om(model, elev)
@@ -414,7 +507,13 @@ def main():
     if dis:
         ins.append("Les modèles ne sont pas d'accord pour : " + ", ".join(d["date"][8:] + "/" + d["date"][5:7] for d in dis[:4]) + ". Prévision moins fiable.")
 
-    out = dict(generated=now.isoformat(timespec="minutes"), today=today,
+    manteau = None
+    try:
+        mh = snowpack(2700, "2700 m", today); mm = snowpack(2100, "2100 m", today); ml = snowpack(1860, "1860 m", today)
+        manteau = dict(levels=[ml, mm, mh], synthese=manteau_synthese(mh, mm, be or {}))
+    except Exception as e:
+        errors.append("manteau: " + str(e)[:120])
+    out = dict(generated=now.isoformat(timespec="minutes"), today=today, manteau=manteau,
                station=dict(name="Alpe d'Huez", elevation=1860, summit=3300), days=days, hourly=hourly,
                bera=be, bera_oisans=be2, sectors=sectors, ski_limit=limit, insights=ins, errors=errors,
                sources=["Open-Meteo (meilleur modèle + Météo-France AROME/ARPEGE)", "Bulletin avalanche Météo-France (copie skitour.fr)"])
