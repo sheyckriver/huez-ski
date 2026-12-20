@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Alpe d'Huez – Conditions ski</title>
+<meta name="claude:search" content="Tableau de bord ski pour la station Alpe d'Huez, mis à jour chaque jour. Il montre la météo des 7 derniers jours et des 7 prochains, l'ensoleillement, la neige fraîche, le vent, une note de la journée de ski, la meilleure plage horaire et le bulletin d'estimation du risque d'avalanche (BERA). Il conseille aussi où skier sur le Grand Domaine (secteurs et horaires), propose un bouton d'appel des pisteurs et des liens vers les webcams. Aussi appelé météo ski, snow report, bulletin neige.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1b2b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Huez Ski">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#f2f6fa;--card:#fff;--ink:#0d2236;--mut:#5b7189;--line:#dbe5ee;--ice:#2f86d6;--sun:#e9a010;--snow:#5aa9ea;--ok:#2e9e5b;--warn:#e07b12;--bad:#d33b2c;--r:18px}
+@media (prefers-color-scheme:dark){:root{--bg:#08141f;--card:#10253a;--ink:#eaf3fb;--mut:#8fa6bb;--line:#1d3752;--ice:#7cc4ff;--sun:#ffc857;--snow:#8ccbff}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:760px;margin:0 auto;padding:16px 14px 40px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:6px 2px 14px}
+h1{margin:0;font-size:26px;letter-spacing:-.02em}
+.sub{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:700}
+#state{padding:30px 10px;text-align:center;color:var(--mut)}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><h1>Alpe d'Huez</h1><div class="sub" id="upd">Chargement…</div></div><div class="sub" id="alt">1860 m · sommet 3300 m</div></header>
+<div id="state">Chargement des conditions…</div>
+<div id="app" hidden>
+
+<style>
+.hero{display:grid;grid-template-columns:116px 1fr;gap:16px;align-items:center}
+.ring{position:relative;width:116px;height:116px}
+.ring svg{transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;letter-spacing:-.03em}
+.ring small{position:absolute;left:0;right:0;bottom:24px;text-align:center;font-size:11px;color:var(--mut)}
+.verdict{font-size:22px;font-weight:750;letter-spacing:-.01em;margin:0}
+.why{color:var(--mut);margin:4px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--ice) 14%,transparent);border:1px solid color-mix(in srgb,var(--ice) 30%,transparent)}
+.chip.sun{background:color-mix(in srgb,var(--sun) 16%,transparent);border-color:color-mix(in srgb,var(--sun) 40%,transparent)}
+</style>
+<section class="card" id="hero"></section>
+
+<style>
+.plan{display:grid;gap:8px;margin:4px 0 12px}
+.plan div{display:grid;grid-template-columns:74px 1fr;gap:10px;align-items:start;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--ice) 9%,transparent)}
+.plan b{font-size:13px;text-transform:capitalize;color:var(--mut)}
+.plan span{font-size:15px}.plan small{display:block;color:var(--mut);font-size:13px}
+.sec{display:grid;grid-template-columns:1fr 44px;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.sec .nm{font-weight:650}.sec .el{color:var(--mut);font-weight:400;font-size:13px}
+.sec .rs{grid-column:1;color:var(--mut);font-size:13px}
+.sec .bar{grid-column:1/3;height:6px;border-radius:99px;background:var(--line);overflow:hidden}.sec .bar i{display:block;height:100%;border-radius:99px}
+.sec .sc{grid-row:1;grid-column:2;justify-self:end;color:#fff;font-weight:800;border-radius:8px;padding:1px 8px;font-size:15px}
+.low{color:var(--warn)}
+.cams{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+a.btn{display:inline-block;padding:10px 14px;border-radius:12px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14.5px;background:var(--card)}
+a.btn.main{background:var(--ice);border-color:var(--ice);color:#fff;font-weight:650}
+.sos{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+.sos button{display:block;width:100%;max-width:760px;margin:0 auto;font:inherit;font-size:17px;font-weight:750;color:#fff;background:var(--bad);border:0;border-radius:14px;padding:14px;cursor:pointer}
+#sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:none;align-items:flex-end}
+#sheet.on{display:flex}
+#sheet .in{background:var(--card);color:var(--ink);width:100%;max-width:760px;margin:0 auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+#sheet h3{margin:0 0 10px;font-size:20px}
+#sheet a.call{display:block;text-align:center;text-decoration:none;font-weight:750;font-size:18px;color:#fff;background:var(--bad);border-radius:14px;padding:14px;margin:8px 0}
+#sheet a.call.alt{background:var(--ice);color:#08203a}
+#sheet a.call small{display:block;font-weight:400;font-size:13px;opacity:.9}
+#sheet ol{margin:10px 0;padding-left:20px;font-size:14.5px}
+#sheet .x{font:inherit;width:100%;margin-top:6px;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:10px}
+#install{display:none;border-left:4px solid var(--ice);font-size:14px}
+</style>
+<section class="card" id="install"></section>
+<section class="card" id="where" hidden></section>
+
+
+<style>
+.strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin:0 -2px}
+.day{flex:0 0 92px;scroll-snap-align:start;border:1px solid var(--line);border-radius:14px;padding:10px 8px;text-align:center;background:var(--card);cursor:pointer;min-width:0;font:inherit;color:inherit}
+.day[aria-pressed=true]{outline:2px solid var(--ice)}
+.day .dn{font-weight:700;font-size:13px}.day .dd{font-size:11px;color:var(--mut)}
+.day .ic{font-size:26px;margin:4px 0}
+.day .sc{display:inline-block;font-weight:800;border-radius:8px;padding:1px 8px;color:#fff;font-size:15px}
+.day .ln{font-size:12px;color:var(--mut);margin-top:4px}
+</style>
+<section class="card"><h2>Les 7 prochains jours · note de la journée en piste</h2><div class="strip" id="strip"></div><div class="sub" id="dayInfo" style="margin-top:8px"></div></section>
+
+<style>
+.bera-top{display:flex;gap:14px;align-items:center;margin-bottom:10px}
+.gauge{display:flex;flex-direction:column;gap:3px}
+.lv{display:flex;align-items:center;gap:8px;font-size:13px}
+.lv i{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;font-style:normal;font-weight:800;color:#fff;font-size:18px}
+.bera p{margin:6px 0;font-size:14.5px}
+.bera h3{font-size:13px;margin:12px 0 2px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+details summary{cursor:pointer;color:var(--ice);font-size:14px;margin-top:8px}
+.warnbox{border-left:4px solid var(--warn);padding:8px 12px;background:color-mix(in srgb,var(--warn) 10%,transparent);border-radius:8px;font-size:14px;margin-top:10px}
+</style>
+<section class="card bera" id="bera"></section>
+
+<style>
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--mut);font-size:17px;font-family:inherit}
+.legend{font-size:12px;color:var(--mut);margin-top:4px}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:99px;padding:4px 12px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ice);color:#fff;border-color:var(--ice)}
+</style>
+<section class="card"><h2>Neige (cm / jour) · 7 jours passés et 7 à venir</h2><div id="cSnow"></div><div class="legend">Cumul journalier à 1860 m, moyenne des deux modèles. Les jours passés sont une analyse du modèle, pas une mesure.</div></section>
+<section class="card"><h2>Ensoleillement (heures / jour)</h2><div id="cSun"></div></section>
+<section class="card"><h2>Températures à 1860 m (min / max)</h2><div id="cTemp"></div></section>
+<section class="card"><h2>Heure par heure</h2><div class="tabs" id="hTabs"></div><div id="cHour"></div><div class="legend" id="hLegend"></div></section>
+
+<section class="card"><h2>Webcams du domaine</h2><div class="sub">Pic Blanc 3300 m · Herpie 3060 m · Lac Blanc 2700 m · Signal 2100 m · Les Jeux 2100 m · Auris · Vaujany · Villard-Reculas · Oz 3300. Les images s'ouvrent sur le site des stations.</div>
+<div class="cams"><a class="btn main" href="https://skipass.alpedhuez.com/hiver/?p=3217" target="_blank" rel="noopener">Webcams officielles</a><a class="btn" href="https://www.skiinfo.fr/alpe-dhuez-grand-domaine-ski/webcams" target="_blank" rel="noopener">Skiinfo</a><a class="btn" href="https://www.alti-mag.com/guide-stations-de-ski-alpes/webcam-alpes-du-nord/webcam-alpe-d-huez" target="_blank" rel="noopener">Alti-Mag</a></div></section>
+<style>
+.ins{margin:0;padding:0;list-style:none}
+.ins li{padding:8px 0 8px 22px;border-top:1px solid var(--line);position:relative;font-size:14.5px}
+.ins li:first-child{border-top:0}
+.ins li::before{content:"❄";position:absolute;left:0;top:8px;color:var(--ice);font-size:13px}
+</style>
+<section class="card"><h2>Analyse des derniers jours</h2><ul class="ins" id="ins"></ul></section>
+<p class="sub" id="foot" style="margin:6px 4px 0"></p>
+</div>
+</div>
+
+
+<div class="sos"><button id="sosb" type="button">🆘 Secours · appeler les pisteurs</button></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Secours sur les pistes"><div class="in">
+<h3>Secours sur le domaine</h3>
+<a class="call" href="tel:+33476803738">Pisteurs Alpe d'Huez<small>04 76 80 37 38</small></a>
+<a class="call alt" href="tel:112">Urgence 112<small>hors-piste, montagne, danger vital</small></a>
+<ol><li>Protège la zone de l'accident et ne laisse pas la victime seule.</li><li>Repère le lieu : nom de la piste et éléments autour de toi.</li><li>Appelle les pisteurs. Sans réponse, ou en hors-piste : 112, ou le 15.</li></ol>
+<div class="sub">Si le bouton ne compose pas le numéro, compose-le à la main. Le numéro des pisteurs vient du site officiel de la station et figure aussi sur le plan des pistes.</div>
+<button class="x" id="sosx" type="button">Fermer</button></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const JOURS=["dim","lun","mar","mer","jeu","ven","sam"];
+const RC={1:"#4caf50",2:"#f2d23c",3:"#f39c12",4:"#e0402f",5:"#7a1010"};
+const RN={1:"Faible",2:"Limité",3:"Marqué",4:"Fort",5:"Très fort"};
+const dt=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const dlab=s=>JOURS[dt(s).getDay()];
+const dnum=s=>s.slice(8)+"/"+s.slice(5,7);
+const scol=n=>n>=70?"#2e9e5b":n>=55?"#8aa82e":n>=40?"#e07b12":"#d33b2c";
+const icon=(c,sun)=>c==null?"·":c>=95?"⛈️":(c>=71&&c<=77)||c===85||c===86?"🌨️":(c>=61&&c<=67)||(c>=80&&c<=82)||(c>=51&&c<=57)?"🌧️":c===45||c===48?"🌫️":c===3?"☁️":c===0?"☀️":"⛅";
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let D=null, sel=null, hday=null;
+
+function bars(el,vals,labels,o){
+  const W=640,H=o.h||200,p={l:34,r:6,t:20,b:44},n=vals.length,bw=(W-p.l-p.r)/n;
+  const max=Math.max(o.min||1,...vals.map(v=>v||0))*1.15, y=v=>p.t+(H-p.t-p.b)*(1-(v||0)/max);
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria)}">`;
+  for(let i=0;i<=3;i++){const v=max*i/3,yy=y(v);s+=`<line x1="${p.l}" x2="${W-p.r}" y1="${yy}" y2="${yy}" stroke="${css('--line')}"/><text x="${p.l-4}" y="${yy+3}" text-anchor="end">${Math.round(v*10)/10}</text>`}
+  vals.forEach((v,i)=>{const x=p.l+i*bw+bw*.16,w=bw*.68,yy=y(v),past=labels[i].past;
+    s+=`<rect x="${x}" y="${yy}" width="${w}" height="${Math.max(0,H-p.b-yy)}" rx="3" fill="${o.color}" opacity="${past?.45:1}"/>`;
+    if(v>0)s+=`<text x="${x+w/2}" y="${yy-3}" text-anchor="middle" style="fill:${css('--ink')}">${Math.round(v*10)/10}</text>`;
+    s+=`<text x="${x+w/2}" y="${H-24}" text-anchor="middle" ${labels[i].today?`style="fill:${css('--ice')};font-weight:700"`:''}>${labels[i].a}</text><text x="${x+w/2}" y="${H-5}" text-anchor="middle">${labels[i].b}</text>`});
+  return el.innerHTML=s+"</svg>";
+}
+function lineT(el,days){
+  const W=640,H=230,p={l:34,r:6,t:18,b:44},n=days.length,bw=(W-p.l-p.r)/n;
+  const all=days.flatMap(d=>[d.tmin,d.tmax]).filter(v=>v!=null),lo=Math.floor(Math.min(...all,-1)-1),hi=Math.ceil(Math.max(...all,1)+1);
+  const y=v=>p.t+(H-p.t-p.b)*(1-(v-lo)/(hi-lo)),x=i=>p.l+i*bw+bw/2;
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Températures minimales et maximales">`;
+  for(let v=Math.ceil(lo/5)*5;v<=hi;v+=5)s+=`<line x1="${p.l}" x2="${W-p.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v===0?css('--ice'):css('--line')}" ${v===0?'stroke-dasharray="4 3"':''}/><text x="${p.l-4}" y="${y(v)+3}" text-anchor="end">${v}°</text>`;
+  const pts=k=>days.map((d,i)=>`${x(i)},${y(d[k])}`).join(" ");
+  s+=`<polygon points="${pts('tmax')} ${days.slice().reverse().map((d,i)=>`${x(n-1-i)},${y(d.tmin)}`).join(' ')}" fill="${css('--ice')}" opacity=".13"/>`;
+  s+=`<polyline points="${pts('tmax')}" fill="none" stroke="${css('--warn')}" stroke-width="2.4"/><polyline points="${pts('tmin')}" fill="none" stroke="${css('--ice')}" stroke-width="2.4"/>`;
+  days.forEach((d,i)=>{s+=`<circle cx="${x(i)}" cy="${y(d.tmax)}" r="3" fill="${css('--warn')}"/><circle cx="${x(i)}" cy="${y(d.tmin)}" r="3" fill="${css('--ice')}"/><text x="${x(i)}" y="${y(d.tmax)-6}" text-anchor="middle" style="fill:${css('--ink')}">${Math.round(d.tmax)}</text><text x="${x(i)}" y="${y(d.tmin)+13}" text-anchor="middle" style="fill:${css('--ink')}">${Math.round(d.tmin)}</text><text x="${x(i)}" y="${H-24}" text-anchor="middle" ${d.today?`style="fill:${css('--ice')};font-weight:700"`:''}>${dlab(d.date)}</text><text x="${x(i)}" y="${H-5}" text-anchor="middle">${dnum(d.date).slice(0,2)}</text>`});
+  el.innerHTML=s+"</svg>";
+}
+function hourChart(day){
+  const hs=D.hourly.filter(h=>h.t.slice(0,10)===day&&h.h>=7&&h.h<=19),W=640,H=250,p={l:34,r:34,t:14,b:28},n=hs.length,bw=(W-p.l-p.r)/n;
+  if(!n){$("cHour").innerHTML='<div class="sub">Pas de détail horaire pour ce jour.</div>';return}
+  const gmax=Math.max(60,...hs.map(h=>h.gust||0)),tv=hs.map(h=>h.temp),lo=Math.floor(Math.min(...tv)-2),hi=Math.ceil(Math.max(...tv)+2);
+  const yt=v=>p.t+(H-p.t-p.b)*(1-(v-lo)/(hi-lo)),yg=v=>p.t+(H-p.t-p.b)*(1-v/gmax),x=i=>p.l+i*bw+bw/2;
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Détail horaire">`;
+  hs.forEach((h,i)=>{
+    const sunH=(h.sun||0)/60*(H-p.t-p.b);
+    s+=`<rect x="${p.l+i*bw+2}" y="${H-p.b-sunH}" width="${bw-4}" height="${sunH}" fill="${css('--sun')}" opacity=".35" rx="3"/>`;
+    if((h.snow||0)>0)s+=`<rect x="${p.l+i*bw+bw*.3}" y="${p.t}" width="${bw*.4}" height="${Math.min(60,h.snow*30)}" fill="${css('--snow')}" opacity=".9" rx="3"/>`;
+    s+=`<text x="${x(i)}" y="${H-7}" text-anchor="middle">${h.h}h</text>`;
+  });
+  s+=`<polyline points="${hs.map((h,i)=>`${x(i)},${yg(h.gust||0)}`).join(" ")}" fill="none" stroke="${css('--bad')}" stroke-width="1.8" stroke-dasharray="5 3"/>`;
+  s+=`<polyline points="${hs.map((h,i)=>`${x(i)},${yt(h.temp)}`).join(" ")}" fill="none" stroke="${css('--ice')}" stroke-width="2.6"/>`;
+  hs.forEach((h,i)=>{if(i%2===0)s+=`<text x="${x(i)}" y="${yt(h.temp)-6}" text-anchor="middle" style="fill:${css('--ink')}">${Math.round(h.temp)}°</text>`});
+  for(let v=0;v<=gmax;v+=20)s+=`<text x="${W-p.r+3}" y="${yg(v)+3}" style="fill:${css('--bad')}">${v}</text>`;
+  const d=D.days.find(d=>d.date===day);
+  if(d&&d.best_window){const a=hs.findIndex(h=>h.h===d.best_window[0]),b=hs.findIndex(h=>h.h===d.best_window[1]-1);if(a>=0&&b>=0)s+=`<rect x="${p.l+a*bw}" y="${p.t}" width="${(b-a+1)*bw}" height="${H-p.t-p.b}" fill="none" stroke="${css('--ok')}" stroke-width="2" rx="6"/>`}
+  $("cHour").innerHTML=s+"</svg>";
+  const mx=hs.filter(h=>h.s_temp!=null),sm=mx.length?`Au sommet (3300 m) : ${Math.round(mx[Math.floor(mx.length/2)].s_temp)}°C, vent ${mx[Math.floor(mx.length/2)].s_wind} km/h vers midi. `:"";
+  $("hLegend").innerHTML=`<span style="color:var(--ice)">━</span> température · <span style="color:var(--bad)">┅</span> rafales (km/h, échelle à droite) · <span style="color:var(--sun)">▮</span> soleil · <span style="color:var(--snow)">▮</span> neige${d&&d.best_window?` · <span style="color:var(--ok)">▢</span> meilleure plage`:""}<br>${esc(sm)}`;
+}
+function renderHero(){
+  const t=D.days.find(d=>d.today)||D.days.find(d=>!d.past);
+  const sc=t.score,C=2*Math.PI*50,col=scol(sc);
+  const bw=t.best_window?`<span class="chip sun">Meilleure plage : ${t.best_window[0]}h–${t.best_window[1]}h</span>`:"";
+  const b=D.bera,br=b&&b.risk_high?`<span class="chip" style="border-color:${RC[b.risk_high]};background:${RC[b.risk_high]}22">Avalanche : ${b.risk_high}/5 ${RN[b.risk_high]}</span>`:"";
+  $("hero").innerHTML=`<div class="hero"><div class="ring"><svg width="116" height="116" viewBox="0 0 116 116"><circle cx="58" cy="58" r="50" fill="none" stroke="${css('--line')}" stroke-width="10"/><circle cx="58" cy="58" r="50" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C*sc/100} ${C}"/></svg><b>${sc}</b></div>
+  <div><p class="sub" style="margin:0">Aujourd'hui · ${dlab(t.date)} ${dnum(t.date)}</p><p class="verdict">${esc(t.verdict)}</p><p class="why">${esc(t.why)}</p>
+  <div class="chips"><span class="chip">${icon(t.code)} ${esc(t.sky)}</span><span class="chip">${Math.round(t.tmin)}° / ${Math.round(t.tmax)}°</span><span class="chip sun">☀ ${t.sun} h</span><span class="chip">❄ ${t.snow} cm</span><span class="chip">💨 ${t.gust} km/h</span>${bw}${br}</div></div></div>`;
+}
+function renderStrip(){
+  const fut=D.days.filter(d=>!d.past);
+  $("strip").innerHTML=fut.map(d=>`<button class="day" data-d="${d.date}" aria-pressed="${d.date===sel}"><div class="dn">${d.today?"Auj.":dlab(d.date)}</div><div class="dd">${dnum(d.date)}</div><div class="ic">${icon(d.code)}</div><span class="sc" style="background:${scol(d.score)}">${d.score}</span><div class="ln">${Math.round(d.tmax)}° · ❄${Math.round(d.snow)}</div><div class="ln">☀ ${Math.round(d.sun)} h</div></button>`).join("");
+  $("strip").querySelectorAll(".day").forEach(b=>b.onclick=()=>{sel=b.dataset.d;renderStrip();info()});
+}
+function info(){
+  const d=D.days.find(x=>x.date===sel);if(!d)return;
+  $("dayInfo").innerHTML=`<b style="color:var(--ink)">${esc(d.verdict)}</b> : ${esc(d.why)}.${d.best_window?` Meilleure plage ${d.best_window[0]}h–${d.best_window[1]}h.`:""}${d.models_disagree?` <span style="color:var(--warn)">Les modèles divergent (neige ${d.snow_a} contre ${d.snow_m} cm), prévision incertaine.</span>`:""} Sommet : ${d.summit_tmax!=null?Math.round(d.summit_tmax)+"°C, rafales "+d.summit_gust+" km/h":"n/d"}.`;
+}
+function renderBera(){
+  const b=D.bera,el=$("bera");
+  if(!b){el.innerHTML='<h2>Bulletin avalanche (BERA)</h2><div class="sub">Bulletin indisponible pour le moment. Consulte le site de Météo-France.</div>';return}
+  const o=D.bera_oisans;
+  const lv=(n,t)=>n?`<div class="lv"><i style="background:${RC[n]};${n===2?'color:#222':''}">${n}</i><span>${t}<br><b>${RN[n]}</b></span></div>`:"";
+  const lim=b.limit_m;
+  el.innerHTML=`<h2>Bulletin avalanche (BERA) · ${esc(b.massif)}</h2>
+  <div class="bera-top"><div class="gauge">${lv(b.risk_high,lim?`au-dessus de ${lim} m`:"massif")}${lim?lv(b.risk_low,`en dessous de ${lim} m`):""}</div><div><b>${esc(b.headline||"")}</b><div class="sub">Valable ${esc((b.valid_for||"").toLowerCase())} · rédigé ${esc(b.issued||"")}</div></div></div>
+  ${b.spontaneous?`<h3>Départs spontanés</h3><p>${esc(b.spontaneous)}</p>`:""}
+  ${b.triggered?`<h3>Déclenchements provoqués</h3><p>${esc(b.triggered)}</p>`:""}
+  ${b.qualif?`<h3>Enneigement</h3><p>${esc(b.qualif)} ${b.limits?`Limite skiable : ${esc(b.limits)}`:""}</p>`:""}
+  ${b.quality?`<h3>Qualité de la neige</h3><p>${esc(b.quality)}</p>`:""}
+  ${b.trend_text?`<h3>Tendance ${esc(b.trend_day||"")}</h3><p><b>${esc(b.trend_risk||"")}.</b> ${esc(b.trend_text)}</p>`:""}
+  <details><summary>Stabilité du manteau neigeux (détail)</summary><p>${esc(b.stability)}</p></details>
+  ${o&&o.risk_high?`<div class="warnbox">Massif voisin <b>${esc(o.massif)}</b> (sud de la station, côté Oisans) : risque ${o.risk_high}/5 ${RN[o.risk_high]}${o.limit_m?` au-dessus de ${o.limit_m} m`:""}. ${esc(o.headline||"")}</div>`:""}
+  <p class="sub" style="margin-top:10px">Le BERA concerne le hors-piste. Les pistes ouvertes sont sécurisées par la station. Les modèles météo sous-estiment souvent les cumuls de neige en montagne : en cas d'écart, le BERA fait foi.</p>`;
+}
+
+let wsel=null;
+function renderWhere(){
+  const S=D.sectors,el=$("where");
+  if(!S||!S.length){el.hidden=true;return}
+  el.hidden=false;
+  if(!wsel||!S.find(x=>x.date===wsel))wsel=S[0].date;
+  const day=S.find(x=>x.date===wsel),lim=D.ski_limit;
+  const nm=(d,i)=>i===0?"Aujourd'hui":i===1?"Demain":dlab(d)+" "+dnum(d);
+  const labs={"matin":"Matin","midi":"Midi","après-midi":"Après-midi"};
+  const plan=Object.keys(day.plan||{}).map(k=>`<div><b>${esc(labs[k]||k)}</b><span>${esc(day.plan[k].name)}<small>${esc(day.plan[k].reason)}</small></span></div>`).join("");
+  const rows=day.ranking.map(r=>`<div class="sec"><div class="nm">${esc(r.name)} <span class="el">${r.elev} m${r.low?' · <span class="low">enneigement limite</span>':''}</span></div><span class="sc" style="background:${scol(r.score)}">${r.score}</span><div class="rs">${esc(r.reason)}</div><div class="bar"><i style="width:${r.score}%;background:${scol(r.score)}"></i></div></div>`).join("");
+  el.innerHTML=`<h2>Où skier sur le Grand Domaine</h2><div class="tabs" id="wTabs">${S.map((x,i)=>`<button data-d="${x.date}" aria-pressed="${x.date===wsel}">${nm(x.date,i)}</button>`).join("")}</div>
+  <div class="plan">${plan}</div>${rows}
+  <p class="sub" style="margin-top:10px">Conseils calculés par altitude, soleil, vent, température, neige fraîche et visibilité prévus, pour les pistes. ${lim?`Limite skiable annoncée par le BERA : environ ${lim} m, donc le bas du domaine (Vaujany, Oz, Villard-Reculas) est à vérifier avant de descendre. `:""}Vérifie toujours l'ouverture des pistes et remontées auprès de la station.</p>`;
+  el.querySelectorAll("#wTabs button").forEach(b=>b.onclick=()=>{wsel=b.dataset.d;renderWhere()});
+}
+const sheet=$("sheet");$("sosb").onclick=()=>sheet.classList.add("on");$("sosx").onclick=()=>sheet.classList.remove("on");sheet.onclick=e=>{if(e.target===sheet)sheet.classList.remove("on")};
+addEventListener("keydown",e=>{if(e.key==="Escape")sheet.classList.remove("on")});
+function render(){
+  const days=D.days,lab=d=>({a:dlab(d.date),b:dnum(d.date).slice(0,2),past:d.past,today:d.today});
+  renderHero();renderWhere();
+  if(!sel||!days.find(d=>d.date===sel&&!d.past))sel=(days.find(d=>d.today)||days.find(d=>!d.past)).date;
+  renderStrip();info();renderBera();
+  bars($("cSnow"),days.map(d=>d.snow),days.map(lab),{color:css('--snow'),aria:"Neige par jour",min:5});
+  bars($("cSun"),days.map(d=>d.sun),days.map(lab),{color:css('--sun'),aria:"Heures de soleil par jour",min:8});
+  lineT($("cTemp"),days);
+  const hd=[...new Set(D.hourly.map(h=>h.t.slice(0,10)))];
+  if(!hday||!hd.includes(hday))hday=hd[0];
+  $("hTabs").innerHTML=hd.map((d,i)=>`<button data-d="${d}" aria-pressed="${d===hday}">${i===0?"Aujourd'hui":i===1?"Demain":dlab(d)+" "+dnum(d)}</button>`).join("");
+  $("hTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{hday=b.dataset.d;render()});
+  hourChart(hday);
+  $("ins").innerHTML=D.insights.map(t=>`<li>${esc(t)}</li>`).join("");
+  $("foot").textContent="Sources : "+D.sources.join(" · ")+". Indications données à titre informatif, la sécurité en montagne reste de ta responsabilité."+(D.errors&&D.errors.length?" Données partielles ce matin.":"");
+}
+function show(payload,updated){
+  try{D=JSON.parse(payload)}catch(e){return}
+  if(D.error||!D.days){return}
+  $("state").hidden=true;$("app").hidden=false;
+  const g=new Date(D.generated),h=Math.round((Date.now()-g)/36e5);
+  $("upd").textContent="Mis à jour "+g.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})+" à "+g.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+(h>30?" · données anciennes":"");
+  render();
+}
+(async()=>{
+  const empty="Aucune donnée pour l'instant. La première mise à jour arrive bientôt.";
+  const t=setTimeout(()=>{if(!D)$("state").textContent=empty},10000);
+  const inClaude=!!(window.claude&&claude.use);
+  let ok=false;
+  try{ /* données du jour : fichier data.json, mis à jour chaque matin */
+    const r=await fetch("data.json?"+Date.now(),{cache:"no-store"});
+    if(r.ok){const txt=await r.text();show(txt);ok=!!D;clearTimeout(t)}
+  }catch(e){}
+  if(!inClaude){
+    if(!ok){clearTimeout(t);$("state").textContent="Pas de connexion et aucune donnée en mémoire pour l'instant."}
+    if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+    const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+    if(!standalone){const ios=/iphone|ipad/i.test(navigator.userAgent);$("install").style.display="block";$("install").innerHTML=ios?"<b>Installer l'appli</b> : touche le bouton Partager de Safari, puis « Sur l'écran d'accueil ».":"<b>Installer l'appli</b> : ouvre le menu du navigateur, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».";}
+    return;
+  }
+  if(ok)return;
+  try{ /* secours : anciennes données gardées par Claude */
+    const db=await claude.use("db");
+    if(!db){$("state").textContent="Connecte-toi à Claude pour voir les conditions.";return}
+    db.doc("conditions/latest").onSnapshot(s=>{clearTimeout(t);if(s.exists){const x=s.data();show(x.payload,x.updated)}else if(!D)$("state").textContent=empty});
+  }catch(e){$("state").textContent="Impossible de charger les données."}
+})();
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>D&&render());
+</script>
+</body>
+</html>

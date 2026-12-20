@@ -1,0 +1,30 @@
+{
+ "name": "Huez Ski – conditions",
+ "short_name": "Huez Ski",
+ "description": "Météo, neige, avalanche et conseils par secteur pour l'Alpe d'Huez Grand Domaine.",
+ "lang": "fr",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#0b1b2b",
+ "theme_color": "#0b1b2b",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
