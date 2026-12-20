@@ -20,9 +20,17 @@ jobs:
           python fetch.py > data.new.json
           python -c "import json;d=json.load(open('data.new.json'));assert 'days' in d and 'error' not in d"
           mv data.new.json data.json
+      - name: Pistes et remontées (OpenStreetMap, une fois par semaine)
+        continue-on-error: true
+        run: |
+          if [ ! -s pistes.json ] || [ "$(date +%u)" = "1" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python pistes.py > pistes.new.json
+            python -c "import json;d=json.load(open('pistes.new.json'));assert len(d['features'])>200"
+            mv pistes.new.json pistes.json
+          fi
       - name: Enregistrer
         run: |
           git config user.name "huez-bot"
           git config user.email "huez-bot@users.noreply.github.com"
-          git add data.json
+          git add data.json pistes.json
           git diff --staged --quiet || (git commit -m "Conditions du jour" && git push)

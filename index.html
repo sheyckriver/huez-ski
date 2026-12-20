@@ -39,7 +39,7 @@ main{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;p
 .view.on{display:block}
 @keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;display:flex;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 4px calc(env(safe-area-inset-bottom) + 6px);z-index:20}
-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:14px;color:var(--mut);font-size:11px;font-weight:600}
+nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:14px;color:var(--mut);font-size:11px;font-weight:600}
 nav button svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--ice)}
 nav button.on svg{stroke-width:2.3}
@@ -150,6 +150,18 @@ svg .v{fill:var(--ink);font-weight:700}
 .drow .s span{color:var(--mut)}
 .drow .n{flex:none;text-align:right;font-weight:800;font-size:19px}
 .drow.past{opacity:.72}
+/* plan 3D */
+#mapbox{position:relative;height:calc(100dvh - 215px);min-height:420px;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#0f2036}
+#map{position:absolute;inset:0}
+.mctl{position:absolute;top:10px;left:10px;z-index:5;display:flex;flex-direction:column;gap:8px}
+.mctl button{background:#0b1b2bcc;color:#fff;border:1px solid #ffffff33;border-radius:12px;padding:9px 12px;font-weight:700;font-size:13px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);text-align:left}
+.mctl button.on{background:var(--acc)}
+.mleg{position:absolute;left:10px;bottom:34px;z-index:5;background:#0b1b2bcc;color:#fff;border-radius:10px;padding:6px 8px;font-size:10.5px;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.mleg i{display:inline-block;width:14px;height:4px;border-radius:3px;margin-right:5px;vertical-align:middle}
+#mapmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#cfe0f0;z-index:4;font-size:14px}
+.maplibregl-popup-content{background:#0b1b2b;color:#fff;border-radius:12px;padding:10px 12px;font:600 13px system-ui}
+.maplibregl-popup-tip{border-top-color:#0b1b2b!important;border-bottom-color:#0b1b2b!important}
+.maplibregl-ctrl-attrib{font-size:10px}
 /* sos */
 #sheet{position:fixed;inset:0;background:#000a;display:none;z-index:50;align-items:flex-end;justify-content:center}
 #sheet.on{display:flex}
@@ -184,6 +196,7 @@ ol.steps li{margin:5px 0}
     <section class="view" id="v-domain"></section>
     <section class="view" id="v-snow"></section>
     <section class="view" id="v-meteo"></section>
+    <section class="view" id="v-plan"></section>
     <section class="view" id="v-info"></section>
   </main>
   <nav id="nav">
@@ -191,6 +204,7 @@ ol.steps li{margin:5px 0}
     <button data-t="domain"><svg viewBox="0 0 24 24"><path d="M2.5 19.5 9 8l3.6 6 2.4-3.6 6.5 9.1z"/><path d="M7.2 11.4 9 8l1.8 3"/></svg>Domaine</button>
     <button data-t="snow"><svg viewBox="0 0 24 24"><path d="M12 2.5v19M4.2 7l15.6 10M19.8 7 4.2 17"/><path d="m9.5 4.2 2.5 2 2.5-2M9.5 19.8l2.5-2 2.5 2"/></svg>Neige</button>
     <button data-t="meteo"><svg viewBox="0 0 24 24"><path d="M7 18.5h10.2a4 4 0 0 0 .6-7.95A5.7 5.7 0 0 0 6.9 9.6 4.5 4.5 0 0 0 7 18.5z"/></svg>Météo</button>
+    <button data-t="plan"><svg viewBox="0 0 24 24"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Plan</button>
     <button data-t="info"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>Infos</button>
   </nav>
 </div>
@@ -214,6 +228,7 @@ function go(t){
   $("install").hidden=t!=="today";
   $("main").scrollTo({top:0,behavior:"instant"});
   history.replaceState(null,"","#"+t);
+  if(t==="plan")showPlan();
 }
 $("nav").addEventListener("click",e=>{const b=e.target.closest("button");if(b)go(b.dataset.t)});
 document.addEventListener("click",e=>{
@@ -383,6 +398,82 @@ function renderMeteo(){
   $("v-meteo").innerHTML=h;
 }
 
+/* ---------- PLAN 3D ---------- */
+let MAP=null,MAPSTATE={sat:true,d3:true};
+function loadMapLib(){
+  return new Promise((ok,ko)=>{
+    if(window.maplibregl)return ok();
+    const l=document.createElement("link");l.rel="stylesheet";l.href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css";document.head.appendChild(l);
+    const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js";s.onload=ok;s.onerror=()=>ko(new Error("lib"));document.head.appendChild(s);
+  });
+}
+function renderPlan(){
+  $("v-plan").innerHTML=`<h3>Plan des pistes en 3D</h3>
+  <div id="mapbox"><div id="map"></div><div id="mapmsg">Chargement de la carte…</div>
+   <div class="mctl"><button id="b3d" class="on">⛰️ Vue 3D</button><button id="bsat" class="on">🛰️ Satellite</button></div>
+   <div class="mleg"><span><i style="background:#2fbf5b"></i>Verte</span><span><i style="background:#2f86f0"></i>Bleue</span><span><i style="background:#e5322d"></i>Rouge</span><span><i style="background:#111;border:1px solid #fff"></i>Noire</span><span><i style="background:#ff8a00"></i>Freeride</span><span><i style="background:#ffd23f"></i>Télécabine</span><span><i style="background:#fff"></i>Télésiège</span></div></div>
+  <p class="small" style="margin:8px 4px">Glisse avec un doigt pour tourner, pince pour zoomer, deux doigts vers le haut ou le bas pour incliner. Touche une piste pour voir son nom. Tracés : OpenStreetMap, mis à jour chaque semaine, ils peuvent différer du plan officiel. Nécessite une connexion internet.</p>
+  <a class="link" href="https://www.alpedhuez.com/?p=2683" target="_blank" rel="noopener"><div>Plan des pistes officiel (PDF)<span>Site de la station, plan à jour de la saison</span></div></a>
+  <a class="link" href="https://www.pistesalpedhuez.com" target="_blank" rel="noopener"><div>PistesAlpedHuez<span>Guide indépendant, parcours selon ton niveau</span></div></a>`;
+  MAP=null;
+}
+function showPlan(){
+  if(MAP){setTimeout(()=>MAP.resize(),60);return}
+  if(MAP===false)return;
+  MAP=false;
+  Promise.all([loadMapLib(),fetch("pistes.json").then(r=>{if(!r.ok)throw 0;return r.json()})]).then(([,gj])=>initMap(gj)).catch(()=>{MAP=null;const m=$("mapmsg");if(m)m.innerHTML="La carte ne s'est pas chargée.<br>Vérifie ta connexion internet puis rouvre cet onglet."});
+}
+function initMap(gj){
+  const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
+  const map=new maplibregl.Map({container:"map",center:[6.07,45.1],zoom:12.3,pitch:62,bearing:0,maxPitch:80,attributionControl:{compact:true},
+    style:{version:8,glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+      sources:{
+        sat:{type:"raster",tiles:[ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:18,attribution:"Imagerie © Esri, Maxar, Earthstar Geographics"},
+        topo:{type:"raster",tiles:[ESRI+"World_Topo_Map/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:18,attribution:"Carte © Esri, HERE, Garmin, OpenStreetMap"},
+        dem:{type:"raster-dem",tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],encoding:"terrarium",tileSize:256,maxzoom:14,attribution:"Relief : Mapzen, AWS"},
+        pistes:{type:"geojson",data:gj,attribution:"Pistes © contributeurs OpenStreetMap"}},
+      layers:[
+        {id:"sat",type:"raster",source:"sat"},
+        {id:"topo",type:"raster",source:"topo",layout:{visibility:"none"}},
+        {id:"hill",type:"hillshade",source:"dem",layout:{visibility:"none"},paint:{"hillshade-exaggeration":.35,"hillshade-shadow-color":"#1b2a44"}},
+        {id:"p-case",type:"line",source:"pistes",filter:["==",["get","k"],"piste"],layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#ffffff","line-opacity":.85,"line-width":["interpolate",["linear"],["zoom"],10,2.4,14,6,17,10]}},
+        {id:"p-line",type:"line",source:"pistes",filter:["==",["get","k"],"piste"],layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":["match",["get","d"],"novice","#2fbf5b","easy","#2f86f0","intermediate","#e5322d","advanced","#111111","expert","#111111","freeride","#ff8a00","#9aa7b4"],"line-width":["interpolate",["linear"],["zoom"],10,1.4,14,3.6,17,6]}},
+        {id:"l-case",type:"line",source:"pistes",filter:["==",["get","k"],"lift"],paint:{"line-color":"#0b1b2b","line-width":["interpolate",["linear"],["zoom"],10,2.6,14,4.6]}},
+        {id:"l-big",type:"line",source:"pistes",filter:["all",["==",["get","k"],"lift"],["in",["get","t"],["literal",["gondola","cable_car","mixed_lift"]]]],paint:{"line-color":"#ffd23f","line-width":["interpolate",["linear"],["zoom"],10,1.4,14,2.6]}},
+        {id:"l-small",type:"line",source:"pistes",filter:["all",["==",["get","k"],"lift"],["!",["in",["get","t"],["literal",["gondola","cable_car","mixed_lift"]]]]],paint:{"line-color":"#ffffff","line-width":["interpolate",["linear"],["zoom"],10,1.2,14,2.2],"line-dasharray":[2,1.4]}},
+        {id:"p-name",type:"symbol",source:"pistes",minzoom:13.2,filter:["all",["==",["get","k"],"piste"],["!=",["get","n"],""]],layout:{"symbol-placement":"line","text-field":["get","n"],"text-font":["Open Sans Regular"],"text-size":11,"text-letter-spacing":.04},paint:{"text-color":"#ffffff","text-halo-color":"#0b1b2b","text-halo-width":1.6}},
+        {id:"l-name",type:"symbol",source:"pistes",minzoom:12.6,filter:["all",["==",["get","k"],"lift"],["!=",["get","n"],""]],layout:{"symbol-placement":"line","text-field":["get","n"],"text-font":["Open Sans Regular"],"text-size":11.5,"text-offset":[0,-.9]},paint:{"text-color":"#ffe58a","text-halo-color":"#0b1b2b","text-halo-width":1.8}}
+      ]}});
+  MAP=map;
+  map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"top-right");
+  map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true,showUserLocation:true}),"top-right");
+  map.on("load",()=>{
+    map.setTerrain({source:"dem",exaggeration:1.3});
+    const m=$("mapmsg");if(m)m.remove();
+  });
+  map.on("error",e=>{const m=$("mapmsg");if(m&&e&&e.error&&/Failed|NetworkError|fetch/i.test(String(e.error.message||"")))m.textContent="Chargement des tuiles de la carte…"});
+  const DL={novice:"Verte",easy:"Bleue",intermediate:"Rouge",advanced:"Noire",expert:"Noire (expert)",freeride:"Freeride, non sécurisé",unknown:"Difficulté inconnue"};
+  const LT={gondola:"Télécabine",cable_car:"Téléphérique",chair_lift:"Télésiège",mixed_lift:"Télémixte",drag_lift:"Téléski","t-bar":"Téléski",platter:"Téléski",magic_carpet:"Tapis",rope_tow:"Fil neige"};
+  map.on("click",e=>{
+    const f=map.queryRenderedFeatures([[e.point.x-8,e.point.y-8],[e.point.x+8,e.point.y+8]],{layers:["p-line","l-big","l-small"]})[0];
+    if(!f)return;const p=f.properties;
+    const html=p.k==="piste"?`<b>${esc(p.n||"Piste sans nom")}</b><br>${esc(DL[p.d]||p.d)}`:`<b>${esc(p.n||"Remontée")}</b><br>${esc(LT[p.t]||p.t)}`;
+    new maplibregl.Popup({closeButton:false,maxWidth:"220px"}).setLngLat(e.lngLat).setHTML(html).addTo(map);
+  });
+  $("b3d").onclick=function(){
+    MAPSTATE.d3=!MAPSTATE.d3;this.classList.toggle("on",MAPSTATE.d3);
+    map.setTerrain(MAPSTATE.d3?{source:"dem",exaggeration:1.3}:null);
+    map.easeTo({pitch:MAPSTATE.d3?62:0,bearing:0,duration:900});
+  };
+  $("bsat").onclick=function(){
+    MAPSTATE.sat=!MAPSTATE.sat;this.classList.toggle("on",MAPSTATE.sat);
+    this.textContent=MAPSTATE.sat?"🛰️ Satellite":"🗺️ Carte";
+    map.setLayoutProperty("sat","visibility",MAPSTATE.sat?"visible":"none");
+    map.setLayoutProperty("topo","visibility",MAPSTATE.sat?"none":"visible");
+    map.setLayoutProperty("hill","visibility",MAPSTATE.sat?"none":"visible");
+  };
+}
+
 /* ---------- INFOS ---------- */
 function renderInfo(){
   $("v-info").innerHTML=`<h3>Webcams</h3>
@@ -398,7 +489,7 @@ function renderInfo(){
 }
 
 /* ---------- chargement ---------- */
-function render(){renderToday();renderDomain();renderSnow();renderMeteo();renderInfo()}
+function render(){renderToday();renderDomain();renderSnow();renderMeteo();renderPlan();renderInfo()}
 function show(txt){
   try{D=JSON.parse(txt)}catch(e){return false}
   if(D.error||!D.days)return false;
@@ -406,7 +497,7 @@ function show(txt){
   const g=new Date(D.generated),hrs=Math.round((Date.now()-g)/36e5);
   $("upd").textContent="Mis à jour "+g.toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})+" à "+g.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+(hrs>30?" · données anciennes":"");
   render();
-  const t=(location.hash||"#today").slice(1);go(["today","domain","snow","meteo","info"].includes(t)?t:"today");
+  const t=(location.hash||"#today").slice(1);go(["today","domain","snow","meteo","plan","info"].includes(t)?t:"today");
   return true;
 }
 (async()=>{
