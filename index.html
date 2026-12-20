@@ -157,6 +157,7 @@ svg .v{fill:var(--ink);font-weight:700}
 .mctl button{background:#0b1b2bcc;color:#fff;border:1px solid #ffffff33;border-radius:12px;padding:9px 12px;font-weight:700;font-size:13px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);text-align:left}
 .mctl button.on{background:var(--acc)}
 .mleg{position:absolute;left:10px;bottom:34px;z-index:5;background:#0b1b2bcc;color:#fff;border-radius:10px;padding:6px 8px;font-size:10.5px;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.mleg span{cursor:pointer;padding:2px 0}.mleg span.off{opacity:.35;text-decoration:line-through}.mleg em{grid-column:1/-1;font-style:normal;opacity:.6;font-size:9.5px;margin-top:2px}
 .mleg i{display:inline-block;width:14px;height:4px;border-radius:3px;margin-right:5px;vertical-align:middle}
 #mapmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#cfe0f0;z-index:4;font-size:14px}
 .maplibregl-popup-content{background:#0b1b2b;color:#fff;border-radius:12px;padding:10px 12px;font:600 13px system-ui}
@@ -410,8 +411,8 @@ function loadMapLib(){
 function renderPlan(){
   $("v-plan").innerHTML=`<h3>Plan des pistes en 3D</h3>
   <div id="mapbox"><div id="map"></div><div id="mapmsg">Chargement de la carte…</div>
-   <div class="mctl"><button id="b3d" class="on">⛰️ Vue 3D</button><button id="bsat" class="on">🛰️ Satellite</button></div>
-   <div class="mleg"><span><i style="background:#2fbf5b"></i>Verte</span><span><i style="background:#2f86f0"></i>Bleue</span><span><i style="background:#e5322d"></i>Rouge</span><span><i style="background:#111;border:1px solid #fff"></i>Noire</span><span><i style="background:#ff8a00"></i>Freeride</span><span><i style="background:#ffd23f"></i>Télécabine</span><span><i style="background:#fff"></i>Télésiège</span></div></div>
+   <div class="mctl"><button id="b3d" class="on">⛰️ Vue 3D</button><button id="bsat" class="on">🛰️ Satellite</button><button id="bhome">🎯 Recentrer</button></div>
+   <div class="mleg"><span data-g="verte"><i style="background:#1fb356"></i>Verte</span><span data-g="bleue"><i style="background:#1f7ae0"></i>Bleue</span><span data-g="rouge"><i style="background:#e0302a"></i>Rouge</span><span data-g="noire"><i style="background:#0e0e12;border:1px solid #fff"></i>Noire</span><span data-g="free"><i style="background:#ff8a00"></i>Freeride</span><span data-g="big"><i style="background:#ffd23f"></i>Télécabine</span><span data-g="small"><i style="background:#fff"></i>Télésiège</span><em>Touche pour masquer</em></div></div>
   <p class="small" style="margin:8px 4px">Glisse avec un doigt pour tourner, pince pour zoomer, deux doigts vers le haut ou le bas pour incliner. Touche une piste pour voir son nom. Tracés : OpenStreetMap, mis à jour chaque semaine, ils peuvent différer du plan officiel. Nécessite une connexion internet.</p>
   <a class="link" href="https://www.alpedhuez.com/?p=2683" target="_blank" rel="noopener"><div>Plan des pistes officiel (PDF)<span>Site de la station, plan à jour de la saison</span></div></a>
   <a class="link" href="https://www.pistesalpedhuez.com" target="_blank" rel="noopener"><div>PistesAlpedHuez<span>Guide indépendant, parcours selon ton niveau</span></div></a>`;
@@ -425,45 +426,74 @@ function showPlan(){
 }
 function initMap(gj){
   const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
-  const map=new maplibregl.Map({container:"map",center:[6.07,45.1],zoom:12.3,pitch:62,bearing:0,maxPitch:80,attributionControl:{compact:true},
-    style:{version:8,glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+  const BIG=["gondola","cable_car","mixed_lift"],CARPET=["magic_carpet"];
+  const isLift=["==",["get","k"],"lift"],isPiste=["==",["get","k"],"piste"];
+  /* départs et arrivées de remontées (gares) */
+  const st=[];gj.features.forEach(f=>{if(f.properties.k==="lift"&&f.properties.t!=="magic_carpet"){const c=f.geometry.coordinates;st.push({type:"Feature",properties:{},geometry:{type:"Point",coordinates:c[0]}},{type:"Feature",properties:{},geometry:{type:"Point",coordinates:c[c.length-1]}})}});
+  const W=(a,b,c,d)=>["interpolate",["linear"],["zoom"],10.5,a,13,b,16,c,18,d];
+  const map=new maplibregl.Map({container:"map",center:[6.075,45.095],zoom:12.2,minZoom:10.6,maxZoom:17.5,pitch:60,bearing:0,maxPitch:80,
+    maxBounds:[[5.94,44.99],[6.21,45.21]],renderWorldCopies:false,attributionControl:{compact:true},
+    style:{version:8,glyphs:"https://fonts.openmaptiles.org/{fontstack}/{range}.pbf",
       sources:{
         sat:{type:"raster",tiles:[ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:18,attribution:"Imagerie © Esri, Maxar, Earthstar Geographics"},
         topo:{type:"raster",tiles:[ESRI+"World_Topo_Map/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:18,attribution:"Carte © Esri, HERE, Garmin, OpenStreetMap"},
         dem:{type:"raster-dem",tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],encoding:"terrarium",tileSize:256,maxzoom:14,attribution:"Relief : Mapzen, AWS"},
-        pistes:{type:"geojson",data:gj,attribution:"Pistes © contributeurs OpenStreetMap"}},
+        pistes:{type:"geojson",data:gj,attribution:"Pistes © contributeurs OpenStreetMap"},
+        gares:{type:"geojson",data:{type:"FeatureCollection",features:st}}},
       layers:[
-        {id:"sat",type:"raster",source:"sat"},
+        {id:"sat",type:"raster",source:"sat",paint:{"raster-saturation":.1,"raster-contrast":.08}},
         {id:"topo",type:"raster",source:"topo",layout:{visibility:"none"}},
-        {id:"hill",type:"hillshade",source:"dem",layout:{visibility:"none"},paint:{"hillshade-exaggeration":.35,"hillshade-shadow-color":"#1b2a44"}},
-        {id:"p-case",type:"line",source:"pistes",filter:["==",["get","k"],"piste"],layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#ffffff","line-opacity":.85,"line-width":["interpolate",["linear"],["zoom"],10,2.4,14,6,17,10]}},
-        {id:"p-line",type:"line",source:"pistes",filter:["==",["get","k"],"piste"],layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":["match",["get","d"],"novice","#2fbf5b","easy","#2f86f0","intermediate","#e5322d","advanced","#111111","expert","#111111","freeride","#ff8a00","#9aa7b4"],"line-width":["interpolate",["linear"],["zoom"],10,1.4,14,3.6,17,6]}},
-        {id:"l-case",type:"line",source:"pistes",filter:["==",["get","k"],"lift"],paint:{"line-color":"#0b1b2b","line-width":["interpolate",["linear"],["zoom"],10,2.6,14,4.6]}},
-        {id:"l-big",type:"line",source:"pistes",filter:["all",["==",["get","k"],"lift"],["in",["get","t"],["literal",["gondola","cable_car","mixed_lift"]]]],paint:{"line-color":"#ffd23f","line-width":["interpolate",["linear"],["zoom"],10,1.4,14,2.6]}},
-        {id:"l-small",type:"line",source:"pistes",filter:["all",["==",["get","k"],"lift"],["!",["in",["get","t"],["literal",["gondola","cable_car","mixed_lift"]]]]],paint:{"line-color":"#ffffff","line-width":["interpolate",["linear"],["zoom"],10,1.2,14,2.2],"line-dasharray":[2,1.4]}},
-        {id:"p-name",type:"symbol",source:"pistes",minzoom:13.2,filter:["all",["==",["get","k"],"piste"],["!=",["get","n"],""]],layout:{"symbol-placement":"line","text-field":["get","n"],"text-font":["Open Sans Regular"],"text-size":11,"text-letter-spacing":.04},paint:{"text-color":"#ffffff","text-halo-color":"#0b1b2b","text-halo-width":1.6}},
-        {id:"l-name",type:"symbol",source:"pistes",minzoom:12.6,filter:["all",["==",["get","k"],"lift"],["!=",["get","n"],""]],layout:{"symbol-placement":"line","text-field":["get","n"],"text-font":["Open Sans Regular"],"text-size":11.5,"text-offset":[0,-.9]},paint:{"text-color":"#ffe58a","text-halo-color":"#0b1b2b","text-halo-width":1.8}}
+        {id:"hill",type:"hillshade",source:"dem",layout:{visibility:"none"},paint:{"hillshade-exaggeration":.4,"hillshade-shadow-color":"#1b2a44","hillshade-highlight-color":"#ffffff"}},
+        {id:"p-glow",type:"line",source:"pistes",filter:isPiste,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#ffffff","line-opacity":.22,"line-blur":4,"line-width":W(4,10,18,26)}},
+        {id:"p-case",type:"line",source:"pistes",filter:isPiste,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#ffffff","line-opacity":.9,"line-width":W(2,4,8,13)}},
+        {id:"p-sel",type:"line",source:"pistes",filter:["==",["get","n"],"§"],layout:{"line-cap":"round"},paint:{"line-color":"#ffe14d","line-width":W(7,12,18,30),"line-opacity":.9,"line-blur":1}},
+        {id:"p-line",type:"line",source:"pistes",filter:isPiste,layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":["match",["get","d"],"novice","#1fb356","easy","#1f7ae0","intermediate","#e0302a","advanced","#0e0e12","expert","#0e0e12","freeride","#ff8a00","#8d99a6"],"line-width":W(1.1,2.5,5,8.5)}},
+        {id:"l-case",type:"line",source:"pistes",filter:isLift,paint:{"line-color":"#0b1b2b","line-opacity":.85,"line-width":W(2.2,3.4,4.6,6.5)}},
+        {id:"l-small",type:"line",source:"pistes",filter:["all",isLift,["!",["in",["get","t"],["literal",BIG.concat(CARPET)]]]],paint:{"line-color":"#ffffff","line-width":W(1.1,1.8,2.6,3.6),"line-dasharray":[3,1.6]}},
+        {id:"l-carpet",type:"line",source:"pistes",minzoom:14.4,filter:["all",isLift,["in",["get","t"],["literal",CARPET]]],paint:{"line-color":"#c9d6e2","line-width":W(1.1,1.8,2.6,3.6)}},
+        {id:"l-big",type:"line",source:"pistes",filter:["all",isLift,["in",["get","t"],["literal",BIG]]],paint:{"line-color":"#ffd23f","line-width":W(1.6,2.6,3.6,5)}},
+        {id:"gares",type:"circle",source:"gares",minzoom:11.6,paint:{"circle-radius":["interpolate",["linear"],["zoom"],11.6,2,14,3.8,17,6],"circle-color":"#ffffff","circle-stroke-color":"#0b1b2b","circle-stroke-width":1.6}},
+        {id:"p-name",type:"symbol",source:"pistes",minzoom:13.4,filter:["all",isPiste,["!=",["get","n"],""]],layout:{"symbol-placement":"line","text-field":["get","n"],"text-font":["Noto Sans Regular"],"text-size":["interpolate",["linear"],["zoom"],13.4,10,17,14],"text-letter-spacing":.04,"symbol-spacing":380},paint:{"text-color":"#ffffff","text-halo-color":"#0b1b2b","text-halo-width":1.8}},
+        {id:"l-name",type:"symbol",source:"pistes",minzoom:12.4,filter:["all",isLift,["!=",["get","n"],""]],layout:{"symbol-placement":"line","text-field":["get","n"],"text-font":["Noto Sans Regular"],"text-size":["interpolate",["linear"],["zoom"],12.4,10,17,14],"text-offset":[0,-1],"symbol-spacing":420},paint:{"text-color":"#ffe58a","text-halo-color":"#0b1b2b","text-halo-width":2}}
       ]}});
   MAP=map;
   map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"top-right");
   map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true,showUserLocation:true}),"top-right");
-  map.on("load",()=>{
-    map.setTerrain({source:"dem",exaggeration:1.3});
-    const m=$("mapmsg");if(m)m.remove();
-  });
-  map.on("error",e=>{const m=$("mapmsg");if(m&&e&&e.error&&/Failed|NetworkError|fetch/i.test(String(e.error.message||"")))m.textContent="Chargement des tuiles de la carte…"});
-  const DL={novice:"Verte",easy:"Bleue",intermediate:"Rouge",advanced:"Noire",expert:"Noire (expert)",freeride:"Freeride, non sécurisé",unknown:"Difficulté inconnue"};
-  const LT={gondola:"Télécabine",cable_car:"Téléphérique",chair_lift:"Télésiège",mixed_lift:"Télémixte",drag_lift:"Téléski","t-bar":"Téléski",platter:"Téléski",magic_carpet:"Tapis",rope_tow:"Fil neige"};
+  map.on("load",()=>{map.setTerrain({source:"dem",exaggeration:1.35});const m=$("mapmsg");if(m)m.remove()});
+  /* légende cliquable : masquer ou afficher une catégorie */
+  const HIDE=new Set();
+  const GROUPS={verte:["novice"],bleue:["easy"],rouge:["intermediate"],noire:["advanced","expert"],free:["freeride","unknown"]};
+  function applyFilters(){
+    const hd=[];["verte","bleue","rouge","noire","free"].forEach(g=>{if(HIDE.has(g))hd.push(...GROUPS[g])});
+    const pf=["all",isPiste,["!",["in",["get","d"],["literal",hd]]]];
+    ["p-glow","p-case","p-line"].forEach(i=>map.setFilter(i,pf));
+    map.setFilter("p-name",["all",pf,["!=",["get","n"],""]]);
+    const none=["==",["get","k"],"x"];
+    map.setFilter("l-big",HIDE.has("big")?none:["all",isLift,["in",["get","t"],["literal",BIG]]]);
+    const sm=["all",isLift,["!",["in",["get","t"],["literal",BIG.concat(CARPET)]]]];
+    map.setFilter("l-small",HIDE.has("small")?none:sm);
+  }
+  document.querySelectorAll(".mleg [data-g]").forEach(el=>el.addEventListener("click",()=>{
+    const g=el.dataset.g;HIDE.has(g)?HIDE.delete(g):HIDE.add(g);el.classList.toggle("off",HIDE.has(g));applyFilters();
+  }));
+  const DL={novice:"Piste verte",easy:"Piste bleue",intermediate:"Piste rouge",advanced:"Piste noire",expert:"Piste noire (expert)",freeride:"Freeride, non sécurisé",unknown:"Piste"};
+  const LT={gondola:"Télécabine",cable_car:"Téléphérique",chair_lift:"Télésiège",mixed_lift:"Télémixte",drag_lift:"Téléski","t-bar":"Téléski",platter:"Téléski",magic_carpet:"Tapis roulant",rope_tow:"Fil neige"};
+  let pop=null;
   map.on("click",e=>{
-    const f=map.queryRenderedFeatures([[e.point.x-8,e.point.y-8],[e.point.x+8,e.point.y+8]],{layers:["p-line","l-big","l-small"]})[0];
+    const f=map.queryRenderedFeatures([[e.point.x-10,e.point.y-10],[e.point.x+10,e.point.y+10]],{layers:["p-line","l-big","l-small","l-carpet"]})[0];
+    if(pop){pop.remove();pop=null}
+    map.setFilter("p-sel",["==",["get","n"],"§"]);
     if(!f)return;const p=f.properties;
-    const html=p.k==="piste"?`<b>${esc(p.n||"Piste sans nom")}</b><br>${esc(DL[p.d]||p.d)}`:`<b>${esc(p.n||"Remontée")}</b><br>${esc(LT[p.t]||p.t)}`;
-    new maplibregl.Popup({closeButton:false,maxWidth:"220px"}).setLngLat(e.lngLat).setHTML(html).addTo(map);
+    if(p.k==="piste"&&p.n)map.setFilter("p-sel",["all",isPiste,["==",["get","n"],p.n]]);
+    const dot=p.k==="piste"?{novice:"#1fb356",easy:"#1f7ae0",intermediate:"#e0302a",advanced:"#111",expert:"#111",freeride:"#ff8a00"}[p.d]||"#8d99a6":"#ffd23f";
+    pop=new maplibregl.Popup({closeButton:false,maxWidth:"230px",offset:8}).setLngLat(e.lngLat)
+      .setHTML(`<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${dot};border:2px solid #fff;margin-right:7px;vertical-align:-1px"></span><b>${esc(p.n||(p.k==="piste"?"Piste sans nom":"Remontée"))}</b><br><span style="font-weight:500;color:#9fb6cc">${esc(p.k==="piste"?(DL[p.d]||"Piste"):(LT[p.t]||"Remontée"))}</span>`).addTo(map);
+    pop.on("close",()=>map.setFilter("p-sel",["==",["get","n"],"§"]));
   });
   $("b3d").onclick=function(){
     MAPSTATE.d3=!MAPSTATE.d3;this.classList.toggle("on",MAPSTATE.d3);
-    map.setTerrain(MAPSTATE.d3?{source:"dem",exaggeration:1.3}:null);
-    map.easeTo({pitch:MAPSTATE.d3?62:0,bearing:0,duration:900});
+    map.setTerrain(MAPSTATE.d3?{source:"dem",exaggeration:1.35}:null);
+    map.easeTo({pitch:MAPSTATE.d3?60:0,bearing:0,duration:900});
   };
   $("bsat").onclick=function(){
     MAPSTATE.sat=!MAPSTATE.sat;this.classList.toggle("on",MAPSTATE.sat);
@@ -472,6 +502,7 @@ function initMap(gj){
     map.setLayoutProperty("topo","visibility",MAPSTATE.sat?"none":"visible");
     map.setLayoutProperty("hill","visibility",MAPSTATE.sat?"none":"visible");
   };
+  $("bhome").onclick=()=>map.flyTo({center:[6.075,45.095],zoom:12.2,pitch:MAPSTATE.d3?60:0,bearing:0,duration:1400});
 }
 
 /* ---------- INFOS ---------- */
