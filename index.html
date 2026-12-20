@@ -29,7 +29,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 /* ---- cadre appli ---- */
 #shell{position:fixed;inset:0;display:flex;flex-direction:column;max-width:560px;margin:0 auto;background:var(--bg)}
 header{flex:none;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;background:linear-gradient(180deg,var(--bg2),var(--bg))}
-.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#2f9bff,#6cc1ff);display:grid;place-items:center;font-size:22px;flex:none}
+.logo{width:40px;height:40px;border-radius:11px;flex:none;box-shadow:0 2px 8px #0006}
 .ttl{flex:1;min-width:0}
 .ttl b{display:block;font-size:19px;letter-spacing:-.01em;line-height:1.1}
 .ttl span{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -44,6 +44,12 @@ nav button svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width
 nav button.on{color:var(--ice)}
 nav button.on svg{stroke-width:2.3}
 /* ---- composants ---- */
+.ai,.off{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;vertical-align:middle;white-space:nowrap;letter-spacing:.01em}
+.ai{background:color-mix(in srgb,#9b7bff 22%,transparent);color:#b9a2ff;border:1px solid color-mix(in srgb,#9b7bff 55%,transparent)}
+.off{background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 55%,transparent)}
+@media (prefers-color-scheme:light){.ai{color:#6a4bd6}}
+.hero .ai{background:#ffffff22;color:#e5dcff;border-color:#ffffff44}
+.legend{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin:10px 4px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0}
 .card h2{margin:0 0 4px;font-size:17px;letter-spacing:-.01em}
 .card .lead{color:var(--mut);font-size:13px;margin:0 0 12px}
@@ -167,7 +173,7 @@ ol.steps li{margin:5px 0}
 <body>
 <div id="shell">
   <header>
-    <div class="logo">⛷️</div>
+    <img class="logo" src="icon-192.png" alt="">
     <div class="ttl"><b>Alpe d'Huez</b><span id="upd">Chargement…</span></div>
     <button id="sosbtn" aria-label="Secours">🆘 Secours</button>
   </header>
@@ -271,7 +277,7 @@ function renderToday(){
   const days=D.days,t=days.find(d=>d.today)||days[0],be=D.bera||{};
   const sec=(D.sectors&&D.sectors[0])||null;
   const fresh=D.manteau?D.manteau.levels[0].cum.h24:null;
-  let h=`<div class="card hero"><div class="row">${ring(t.score)}<div><h1>${esc(t.verdict)}</h1><p>${esc(t.why)}</p></div></div>
+  let h=`<div class="legend">${OFF} bulletin Météo-France · <span class="ai">🤖</span> analyse faite par Claude</div><div class="card hero"><div style="margin-bottom:10px;position:relative;z-index:1">${AI}</div><div class="row">${ring(t.score)}<div><h1>${esc(t.verdict)}</h1><p>${esc(t.why)}</p></div></div>
   <div class="chips" style="margin-top:14px;position:relative;z-index:1">
     <span class="chip">🌡️ ${n0(t.tmin)}° / ${n0(t.tmax)}° <i>à 1860 m</i></span>
     <span class="chip">☀️ ${t.sun!=null?t.sun.toFixed(0):"–"} h <i>soleil</i></span>
@@ -279,24 +285,24 @@ function renderToday(){
     ${t.best_window?`<span class="chip">⏱️ <i>meilleur créneau</i> ${t.best_window[0]}h–${t.best_window[1]}h</span>`:""}
   </div></div>`;
   if(be.risk_high){
-    h+=`<div class="card"><h2>Risque d'avalanche</h2><p class="lead">${esc(be.headline||"")} · bulletin du ${esc(be.issued||"")}</p>${riskBlock(be)}
+    h+=`<div class="card"><h2>Risque d'avalanche ${OFF}</h2><p class="lead">${esc(be.headline||"")} · bulletin du ${esc(be.issued||"")}</p>${riskBlock(be)}
     ${D.bera_oisans&&D.bera_oisans.risk_high>be.risk_high?`<div class="warn bad"><b>Attention, côté Oisans : ${D.bera_oisans.risk_high}/5</b>${esc(D.bera_oisans.headline||"")}</div>`:""}
     <button class="btn alt" data-go="snow">Voir l'analyse du manteau neigeux</button></div>`;
   }
   if(sec&&sec.plan){
-    h+=`<div class="card"><h2>Où skier aujourd'hui</h2><p class="lead">Les meilleurs secteurs du Grand Domaine, heure par heure.</p><div class="plan">`+
+    h+=`<div class="card"><h2>Où skier aujourd'hui ${AI}</h2><p class="lead">Les meilleurs secteurs du Grand Domaine, heure par heure.</p><div class="plan">`+
     ["matin","midi","après-midi"].map(k=>{const p=sec.plan[k];return p?`<div class="slot"><em>${k}</em><div><b>${esc(p.name)}</b><span>${esc(p.reason)}</span></div></div>`:""}).join("")+
     `</div><button class="btn alt" data-go="domain">Voir tous les secteurs</button></div>`;
   }
-  h+=`<h3>Les jours à venir</h3><div class="card" style="padding:6px 16px">`+
+  h+=`<h3>Les jours à venir · score 🤖</h3><div class="card" style="padding:6px 16px">`+
   days.filter(d=>!d.past).slice(0,5).map(daRow).join("")+`</div>`;
-  if(D.insights&&D.insights.length)h+=`<h3>À savoir</h3><div class="card"><ul style="margin:0;padding-left:20px;font-size:14.5px">${D.insights.map(i=>`<li style="margin:6px 0">${esc(i)}</li>`).join("")}</ul></div>`;
+  if(D.insights&&D.insights.length)h+=`<h3>À savoir · analyse Claude 🤖</h3><div class="card"><ul style="margin:0;padding-left:20px;font-size:14.5px">${D.insights.map(i=>`<li style="margin:6px 0">${esc(i)}</li>`).join("")}</ul></div>`;
   $("v-today").innerHTML=h;
 }
 function daRow(d){
   return `<div class="drow ${d.past?'past':''}"><div class="d">${d.today?"Auj.":jour(d.date)}<small>${num(d.date)}/${d.date.slice(5,7)}</small></div>
   <div class="s"><b>${esc(d.sky||"")}</b> <span>· ${n0(d.tmin)}° / ${n0(d.tmax)}°${d.snow>=1?` · ❄️ ${n0(d.snow)} cm`:""} · ☀️ ${d.sun!=null?d.sun.toFixed(0):"–"} h</span></div>
-  ${d.score!=null?`<div class="n" style="color:${sc(d.score)}">${d.score}</div>`:""}</div>`;
+  ${d.score!=null?`<div class="n" style="color:${sc(d.score)}">${d.score}<div style="font-size:11px;line-height:1">🤖</div></div>`:""}</div>`;
 }
 
 /* ---------- DOMAINE ---------- */
@@ -304,9 +310,9 @@ function renderDomain(){
   const S=D.sectors||[];if(!S.length){$("v-domain").innerHTML="";return}
   if(SDAY>=S.length)SDAY=0;
   const cur=S[SDAY];
-  let h=`<h3>Où skier sur le Grand Domaine</h3><div class="pills">${S.map((s,i)=>`<button class="pill ${i===SDAY?'on':''}" data-sday="${i}">${i===0?"Aujourd'hui":i===1?"Demain":jour(s.date)+" "+num(s.date)}</button>`).join("")}</div>`;
-  if(D.ski_limit)h+=`<div class="warn"><b>Limite skiable : environ ${D.ski_limit} m</b>En dessous, l'enneigement est limité et les liaisons sont à vérifier.</div>`;
-  h+=`<div class="card"><h2>Plan de la journée</h2><p class="lead">Le secteur à viser selon le moment.</p><div class="plan">`+
+  let h=`<div class="legend">${AI} tout cet écran est une analyse faite par Claude à partir des prévisions.</div><h3>Où skier sur le Grand Domaine</h3><div class="pills">${S.map((s,i)=>`<button class="pill ${i===SDAY?'on':''}" data-sday="${i}">${i===0?"Aujourd'hui":i===1?"Demain":jour(s.date)+" "+num(s.date)}</button>`).join("")}</div>`;
+  if(D.ski_limit)h+=`<div class="warn"><b>Limite skiable : environ ${D.ski_limit} m ${OFF}</b>En dessous, l'enneigement est limité et les liaisons sont à vérifier.</div>`;
+  h+=`<div class="card"><h2>Plan de la journée ${AI}</h2><p class="lead">Le secteur à viser selon le moment.</p><div class="plan">`+
   ["matin","midi","après-midi"].map(k=>{const p=cur.plan&&cur.plan[k];return p?`<div class="slot"><em>${k}</em><div><b>${esc(p.name)}</b><span>${esc(p.reason)}</span></div></div>`:""}).join("")+`</div></div>`;
   h+=`<h3>Classement des secteurs</h3>`;
   h+=cur.ranking.map((r,i)=>`<div class="sec ${i===0?'best':''}"><div class="top"><div class="rank">${i+1}</div><div class="nm"><b>${esc(r.name)}</b><span>${r.elev} m · ${esc(r.note)}</span></div><div class="sc" style="color:${sc(r.score)}">${r.score}</div></div>
@@ -318,12 +324,13 @@ function renderDomain(){
 }
 
 /* ---------- NEIGE : BERA + manteau ---------- */
+const AI='<span class="ai">🤖 Analyse Claude</span>',OFF='<span class="off">✓ Officiel</span>';
 const KIND={chute:["❄️","Chute de neige"],plaque:["💨","Plaques à vent"],pluie:["🌧️","Pluie"],redoux:["☀️","Redoux"],froid:["🥶","Froid et ciel clair"]};
 function renderSnow(){
   const be=D.bera||{},M=D.manteau;
   let h="";
   if(be.risk_high){
-    h+=`<h3>Bulletin avalanche · ${esc(be.massif||"")}</h3><div class="card"><p class="lead">Émis ${esc(be.issued||"")} · valable ${esc((be.valid_for||"").toLowerCase())}</p>${riskBlock(be)}
+    h+=`<h3>Bulletin avalanche · ${esc(be.massif||"")} ${OFF}</h3><div class="card"><p class="lead">Émis ${esc(be.issued||"")} · valable ${esc((be.valid_for||"").toLowerCase())}</p>${riskBlock(be)}
     <p style="margin:12px 0 0;font-size:15px"><b>${esc(be.headline||"")}</b></p>
     ${D.bera_oisans&&D.bera_oisans.risk_high>be.risk_high?`<div class="warn bad"><b>Côté Oisans : ${D.bera_oisans.risk_high}/5 au-dessus de ${D.bera_oisans.limit_m} m</b>${esc(D.bera_oisans.headline||"")}</div>`:""}
     <div style="margin-top:8px">
@@ -338,19 +345,19 @@ function renderSnow(){
   if(M&&M.levels){
     if(LV>=M.levels.length)LV=M.levels.length-1;
     const L=M.levels[LV];
-    h+=`<h3>Analyse du manteau neigeux</h3>
+    h+=`<h3>Analyse du manteau neigeux</h3><div class="legend" style="margin:0 4px 8px">Les chiffres viennent des modèles météo. Les lectures marquées ${AI.replace("🤖 Analyse Claude","🤖")} sont mes interprétations.</div>
     <div class="pills">${M.levels.map((l,i)=>`<button class="pill ${i===LV?'on':''}" data-lv="${i}">${esc(l.label)}</button>`).join("")}</div>`;
     const sy=M.synthese||{problems:[],notes:[]};
-    h+=`<div class="card"><h2>Les points à surveiller</h2><p class="lead">D'après la neige, le vent et les températures des derniers jours, croisés avec le bulletin.</p>`+
+    h+=`<div class="card"><h2>Les points à surveiller ${AI}</h2><p class="lead">D'après la neige, le vent et les températures des derniers jours, croisés avec le bulletin.</p>`+
     (sy.problems.length?sy.problems.map(p=>`<div class="prob ${p.level}"><b>${esc(p.name)} <small>${p.level==="high"?"SENSIBLE":"À SURVEILLER"}</small></b><p>${esc(p.text)}</p></div>`).join(""):`<p style="margin:0;font-size:14.5px">Aucun problème marqué ne ressort pour l'instant.</p>`)+
     (sy.notes||[]).map(n=>`<p class="small" style="margin:10px 0 0">${esc(n)}</p>`).join("")+`</div>`;
-    h+=`<div class="card"><h2>Neige tombée à ${esc(L.label)}</h2><p class="lead">Cumuls, derniers jours puis les trois prochains.</p>
+    h+=`<div class="card"><h2>Neige tombée à ${esc(L.label)}</h2><p class="lead">Données du modèle météo : cumuls des derniers jours, puis les trois prochains.</p>
     <div class="tiles four"><div class="tile"><b>${n0(L.cum.h24)} cm</b><span>depuis 24 h</span></div><div class="tile"><b>${n0(L.cum.h72)} cm</b><span>en 3 jours</span></div><div class="tile"><b>${n0(L.cum.d7)} cm</b><span>en 7 jours</span></div><div class="tile"><b>${n0(L.cum.next72)} cm</b><span>prévus (3 jours)</span></div></div>
     <div style="margin-top:14px">${barChart(L.days.map(d=>d.snow),L.days.map(d=>({t:d.today?"auj.":String(num(d.date)),today:d.today})),L.days.map(d=>d.future),{col:"var(--snow)",fc:"var(--ice)",step:2,h:150,alt:"Neige par jour à "+L.label,lab:2})}</div>
     <p class="small" style="margin:6px 0 0">Barres claires : prévisions.</p>
     <div class="tiles two" style="margin-top:12px"><div class="tile"><b>${n0(L.depth_now)} cm</b><span>épaisseur estimée aujourd'hui${L.depth_7!=null?` (il y a 7 jours : ${n0(L.depth_7)} cm)`:""}</span></div><div class="tile"><b>${n0(L.zero_now)} m</b><span>isotherme 0°C aujourd'hui</span></div></div>
     <p class="small" style="margin:10px 0 0">L'épaisseur vient d'un modèle de neige, utile comme ordre de grandeur. Elle ne remplace pas une mesure sur le terrain.</p></div>`;
-    h+=`<div class="card"><h2>Comment le manteau s'est construit</h2><p class="lead">Les épisodes marquants à ${esc(L.label)}, du plus ancien au plus récent.</p>`+
+    h+=`<div class="card"><h2>Comment le manteau s'est construit ${AI}</h2><p class="lead">Les épisodes marquants à ${esc(L.label)}, du plus ancien au plus récent.</p>`+
     (L.layers.length?L.layers.map(l=>{const k=KIND[l.kind]||["•",""];return `<div class="layer"><div class="dot k-${l.kind}">${k[0]}</div><div><b>${jour(l.date)} ${num(l.date)}/${l.date.slice(5,7)} · ${k[1]}</b><span>${esc(l.text)}</span></div></div>`}).join(""):`<p style="margin:0;font-size:14.5px">Rien de marquant sur les deux dernières semaines.</p>`)+`</div>`;
   }
   h+=`<div class="warn"><b>À savoir</b>Cette analyse est déduite de modèles météo et du bulletin officiel. Le bulletin d'avalanche (Météo-France) fait foi. En hors-piste : DVA, pelle, sonde, et ne pars jamais seul.</div>`;
@@ -385,7 +392,7 @@ function renderInfo(){
   <h3>Secours</h3>
   <div class="card"><p style="margin:0 0 6px;font-size:14.5px">Sur les pistes, appelle les pisteurs. Hors-piste, avalanche ou doute : le 112.</p>
   <a class="call" href="tel:+33476803738">📞 Pisteurs · 04 76 80 37 38</a><a class="call alt" href="tel:112">📞 Urgence · 112</a></div>
-  <h3>Sources des données</h3>
+  <h3>Comment lire les données</h3><div class="card"><p style="margin:0 0 8px;font-size:14.5px">${OFF} Texte du bulletin avalanche de Météo-France : risque, limite skiable, descriptions.</p><p style="margin:0 0 8px;font-size:14.5px">Sans logo : prévisions brutes des modèles météo (température, neige, vent, soleil).</p><p style="margin:0;font-size:14.5px">${AI} Calculs et interprétations faits par Claude : scores, conseils par secteur, lecture du manteau, points à surveiller. Ce sont des estimations.</p></div><h3>Sources des données</h3>
   <div class="card"><ul style="margin:0;padding-left:20px;font-size:14px">${(D.sources||[]).map(s=>`<li style="margin:5px 0">${esc(s)}</li>`).join("")}</ul>
   <p class="small" style="margin:10px 0 0">Mise à jour automatique chaque matin. Les scores et les analyses sont des estimations : ils ne remplacent ni le bulletin officiel ni ton jugement sur place.</p></div>`;
 }
