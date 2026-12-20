@@ -516,7 +516,7 @@ function renderInfo(){
   <a class="call" href="tel:+33476803738">📞 Pisteurs · 04 76 80 37 38</a><a class="call alt" href="tel:112">📞 Urgence · 112</a></div>
   <h3>Comment lire les données</h3><div class="card"><p style="margin:0 0 8px;font-size:14.5px">${OFF} Texte du bulletin avalanche de Météo-France : risque, limite skiable, descriptions.</p><p style="margin:0 0 8px;font-size:14.5px">Sans logo : prévisions brutes des modèles météo (température, neige, vent, soleil).</p><p style="margin:0;font-size:14.5px">${AI} Calculs et interprétations faits par Claude : scores, conseils par secteur, lecture du manteau, points à surveiller. Ce sont des estimations.</p></div><h3>Sources des données</h3>
   <div class="card"><ul style="margin:0;padding-left:20px;font-size:14px">${(D.sources||[]).map(s=>`<li style="margin:5px 0">${esc(s)}</li>`).join("")}</ul>
-  <p class="small" style="margin:10px 0 0">Mise à jour automatique chaque matin. Les scores et les analyses sont des estimations : ils ne remplacent ni le bulletin officiel ni ton jugement sur place.</p></div>`;
+  <p class="small" style="margin:10px 0 0">Mise à jour automatique chaque matin. Version de l\'appli : 7. Les scores et les analyses sont des estimations : ils ne remplacent ni le bulletin officiel ni ton jugement sur place.</p></div>`;
 }
 
 /* ---------- chargement ---------- */
@@ -535,7 +535,11 @@ function show(txt){
   let ok=false;
   try{const r=await fetch("data.json?"+Date.now(),{cache:"no-store"});if(r.ok)ok=show(await r.text())}catch(e){}
   if(!ok){$("state").innerHTML="Pas de connexion et aucune donnée en mémoire pour l'instant."}
-  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+  if("serviceWorker" in navigator){
+    const had=!!navigator.serviceWorker.controller;let rl=false;
+    navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!rl){rl=true;location.reload()}});
+    navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
+  }
   const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
   if(!standalone&&ok){const ios=/iphone|ipad/i.test(navigator.userAgent);const b=$("install");b.hidden=TAB!=="today";
     b.innerHTML=ios?"<b>Installer l'appli</b> : touche Partager dans Safari, puis « Sur l'écran d'accueil ».":"<b>Installer l'appli</b> : menu ⋮ de Chrome, puis « Installer l'application ».";}
