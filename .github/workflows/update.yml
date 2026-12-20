@@ -1,7 +1,9 @@
 name: Mise à jour des conditions
 on:
   schedule:
-    - cron: "35 5 * * *"   # chaque jour vers 6h35 (heure d'hiver de Paris)
+    - cron: "17 4 * * *"   # 5h17 Paris (heure d'hiver) : GitHub retarde parfois les tâches planifiées
+    - cron: "43 5 * * *"   # 6h43 Paris
+    - cron: "27 7 * * *"   # 8h27 Paris : filet de sécurité
   workflow_dispatch: {}
 permissions:
   contents: write
