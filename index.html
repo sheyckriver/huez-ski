@@ -346,7 +346,7 @@ function renderSnow(){
   const be=D.bera||{},M=D.manteau;
   let h="";
   if(be.risk_high){
-    h+=`<h3>Bulletin avalanche · ${esc(be.massif||"")} ${OFF}</h3><div class="card"><p class="lead">Émis ${esc(be.issued||"")} · valable ${esc((be.valid_for||"").toLowerCase())}</p>${riskBlock(be)}
+    h+=`<h3>Bulletin avalanche · ${esc(be.massif||"")} ${OFF}</h3><div class="card"><p class="lead">Émis ${esc(be.issued||"")} · valable ${esc((be.valid_for||"").toLowerCase())}${be.stale?" · <b>bulletin récupéré hier, pas encore actualisé</b>":""}</p>${riskBlock(be)}
     <p style="margin:12px 0 0;font-size:15px"><b>${esc(be.headline||"")}</b></p>
     ${D.bera_oisans&&D.bera_oisans.risk_high>be.risk_high?`<div class="warn bad"><b>Côté Oisans : ${D.bera_oisans.risk_high}/5 au-dessus de ${D.bera_oisans.limit_m} m</b>${esc(D.bera_oisans.headline||"")}</div>`:""}
     <div style="margin-top:8px">

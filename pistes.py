@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Télécharge les pistes et remontées du Grand Domaine depuis OpenStreetMap (Overpass) -> pistes.json (GeoJSON compact)."""
-import json, sys, urllib.parse, urllib.request, time
+import json, sys, socket, urllib.parse, urllib.request, time
+_gai = socket.getaddrinfo
+socket.getaddrinfo = lambda host, port, family=0, type=0, proto=0, flags=0: _gai(host, port, socket.AF_INET, type, proto, flags)
 BBOX = "45.03,5.97,45.19,6.17"
 Q = f'''[out:json][timeout:90];
 (way["piste:type"="downhill"]({BBOX});

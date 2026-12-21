@@ -5,6 +5,8 @@ on:
     - cron: "43 5 * * *"   # 6h43 Paris
     - cron: "27 7 * * *"   # 8h27 Paris : filet de sécurité
   workflow_dispatch: {}
+  push:
+    paths: ["fetch.py", "pistes.py", ".github/workflows/update.yml"]
 permissions:
   contents: write
 jobs:
@@ -20,8 +22,21 @@ jobs:
       - name: Récupérer les données
         run: |
           python fetch.py > data.new.json
-          python -c "import json;d=json.load(open('data.new.json'));assert 'days' in d and 'error' not in d"
-          mv data.new.json data.json
+          python - <<'PY'
+          import json
+          n = json.load(open('data.new.json')); assert 'days' in n and 'error' not in n
+          try:
+              o = json.load(open('data.json'))
+          except Exception:
+              o = {}
+          # si le bulletin avalanche est momentanément injoignable, on garde le dernier connu (signalé comme ancien)
+          for k in ('bera', 'bera_oisans'):
+              if not n.get(k) and o.get(k):
+                  n[k] = dict(o[k], stale=True)
+                  n['errors'].append(k + ' : ancien bulletin conservé')
+          json.dump(n, open('data.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+          PY
+          rm -f data.new.json
       - name: Pistes et remontées (OpenStreetMap, une fois par semaine)
         continue-on-error: true
         run: |

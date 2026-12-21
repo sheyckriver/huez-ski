@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Fetch + analyse Alpe d'Huez conditions. Prints one JSON document on stdout.
 Sources: Open-Meteo (best_match + meteofrance_seamless), BERA Grandes-Rousses (via skitour.fr PDF copy)."""
-import json, re, subprocess, sys, tempfile, os, urllib.request
+import json, re, subprocess, sys, tempfile, os, socket, urllib.request
+
+# Les serveurs GitHub n'ont pas d'IPv6 : on force l'IPv4 (sinon « Network is unreachable » sur skitour.fr)
+_gai = socket.getaddrinfo
+socket.getaddrinfo = lambda host, port, family=0, type=0, proto=0, flags=0: _gai(host, port, socket.AF_INET, type, proto, flags)
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
