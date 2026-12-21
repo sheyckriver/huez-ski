@@ -68,6 +68,12 @@ h3{margin:18px 4px 6px;font-size:13px;text-transform:uppercase;letter-spacing:.0
 .hero p{margin:6px 0 0;font-size:14px;opacity:.88}
 .hero .chip{background:#ffffff1c;border-color:#ffffff22;color:#fff}
 .hero .chip i{color:#cfe3f6}
+.parts{margin-top:14px;display:grid;gap:7px}
+.pt{display:grid;grid-template-columns:104px 1fr 28px;gap:10px;align-items:center;font-size:13px}
+.pt span i{font-style:normal;opacity:.65;font-size:11px}
+.pb{height:7px;border-radius:99px;background:#ffffff26;overflow:hidden}
+.pb i{display:block;height:100%;border-radius:99px;background:#7fd0ff}
+.pt b{text-align:right;font-size:13px}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tiles.two{grid-template-columns:repeat(2,1fr)}.tiles.four{grid-template-columns:repeat(2,1fr)}
 .tile{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:12px 8px;text-align:center}
@@ -296,10 +302,10 @@ function renderToday(){
   let h=`<div class="legend">${OFF} bulletin Météo-France · <span class="ai">🤖</span> analyse faite par Claude</div><div class="card hero"><div style="margin-bottom:10px;position:relative;z-index:1">${AI}</div><div class="row">${ring(t.score)}<div><h1>${esc(t.verdict)}</h1><p>${esc(t.why)}</p></div></div>
   <div class="chips" style="margin-top:14px;position:relative;z-index:1">
     <span class="chip">🌡️ ${n0(t.tmin)}° / ${n0(t.tmax)}° <i>à 1860 m</i></span>
-    <span class="chip">☀️ ${t.sun!=null?t.sun.toFixed(0):"–"} h <i>soleil</i></span>
-    <span class="chip">💨 ${n0(t.gust)} km/h</span>
+    <span class="chip">☀️ ${(t.sun_day!=null?t.sun_day:t.sun)!=null?(t.sun_day!=null?t.sun_day:t.sun).toFixed(0):"–"} h <i>soleil, 9h–17h</i></span>
+    <span class="chip">💨 ${n0(t.gust_day!=null?t.gust_day:t.gust)} km/h <i>rafales</i></span>
     ${t.best_window?`<span class="chip">⏱️ <i>meilleur créneau</i> ${t.best_window[0]}h–${t.best_window[1]}h</span>`:""}
-  </div></div>`;
+  </div>${t.parts?`<div class="parts" style="position:relative;z-index:1">${[["☀️ Soleil",t.parts.soleil,"45 %"],["❄️ Neige",t.parts.neige,"30 %"],["💨 Vent",t.parts.vent,"25 %"]].map(p=>`<div class="pt"><span>${p[0]} <i>${p[2]}</i></span><div class="pb"><i style="width:${p[1]}%"></i></div><b>${p[1]}</b></div>`).join("")}</div>`:""}</div>`;
   if(be.risk_high){
     h+=`<div class="card"><h2>Risque d'avalanche ${OFF}</h2><p class="lead">${esc(be.headline||"")} · bulletin du ${esc(be.issued||"")}</p>${riskBlock(be)}
     ${D.bera_oisans&&D.bera_oisans.risk_high>be.risk_high?`<div class="warn bad"><b>Attention, côté Oisans : ${D.bera_oisans.risk_high}/5</b>${esc(D.bera_oisans.headline||"")}</div>`:""}
@@ -516,7 +522,7 @@ function renderInfo(){
   <a class="call" href="tel:+33476803738">📞 Pisteurs · 04 76 80 37 38</a><a class="call alt" href="tel:112">📞 Urgence · 112</a></div>
   <h3>Comment lire les données</h3><div class="card"><p style="margin:0 0 8px;font-size:14.5px">${OFF} Texte du bulletin avalanche de Météo-France : risque, limite skiable, descriptions.</p><p style="margin:0 0 8px;font-size:14.5px">Sans logo : prévisions brutes des modèles météo (température, neige, vent, soleil).</p><p style="margin:0;font-size:14.5px">${AI} Calculs et interprétations faits par Claude : scores, conseils par secteur, lecture du manteau, points à surveiller. Ce sont des estimations.</p></div><h3>Sources des données</h3>
   <div class="card"><ul style="margin:0;padding-left:20px;font-size:14px">${(D.sources||[]).map(s=>`<li style="margin:5px 0">${esc(s)}</li>`).join("")}</ul>
-  <p class="small" style="margin:10px 0 0">Mise à jour automatique chaque matin. Version de l\'appli : 7. Les scores et les analyses sont des estimations : ils ne remplacent ni le bulletin officiel ni ton jugement sur place.</p></div>`;
+  <p class="small" style="margin:10px 0 0">Mise à jour automatique chaque matin. Version de l\'appli : 8. La note du jour pèse le soleil (45 %), la qualité de la neige (30 %) et le vent (25 %), de 9 h à 17 h. Les scores et les analyses sont des estimations : ils ne remplacent ni le bulletin officiel ni ton jugement sur place.</p></div>`;
 }
 
 /* ---------- chargement ---------- */

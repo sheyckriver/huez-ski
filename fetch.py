@@ -362,6 +362,60 @@ def build_sectors(today_str, now, limit):
     return out
 
 
+def interp(pts, x):
+    """Interpolation linéaire par morceaux sur une liste de points (x, y) triée."""
+    if x <= pts[0][0]: return pts[0][1]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x <= x1: return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return pts[-1][1]
+
+
+# --- Note d'une journée de ski : soleil 45 %, qualité de la neige 30 %, vent 25 % ---
+SNOW_T = [(-18, 55), (-14, 72), (-10, 88), (-4, 90), (-1, 82), (1, 68), (3, 50), (5, 34), (8, 16)]
+WIND_G = [(15, 100), (25, 92), (35, 78), (45, 58), (55, 38), (70, 15), (90, 0)]
+
+
+def f_sun(hours):
+    return clamp(hours / 7.5 * 100)
+
+
+def f_snow(temp, snow48=0, rain=0):
+    v = interp(SNOW_T, temp)
+    if temp <= 0.5: v += min(10, snow48 * 0.7)
+    if rain >= 0.5: v -= 25
+    return clamp(v)
+
+
+def f_wind(gust):
+    return clamp(interp(WIND_G, gust))
+
+
+def day_stats(date, a_hours, m_hours):
+    """Chiffres de la journée de ski (9 h - 17 h), moyennés sur les deux modèles quand ils existent."""
+    keys = ["temperature_2m", "snowfall", "rain", "wind_gusts_10m", "visibility", "sunshine_duration"]
+    rows = []
+    for h in range(9, 17):
+        t = f"{date}T{h:02d}:00"
+        a = a_hours.get(t); m = m_hours.get(t) or {}
+        if not a: continue
+        rows.append({k: avg(a.get(k), m.get(k)) for k in keys})
+    if len(rows) < 4: return None
+    col = lambda k: [r[k] for r in rows if r[k] is not None]
+    g = col("wind_gusts_10m") or [0]
+    vis = col("visibility")
+    return dict(sun=sum(col("sunshine_duration")) / 3600, temp=sum(col("temperature_2m")) / len(col("temperature_2m")),
+                gust=0.6 * sum(g) / len(g) + 0.4 * max(g), snow=sum(col("snowfall")), rain=sum(col("rain")),
+                vis=(sum(vis) / len(vis) / 1000) if vis else None)
+
+
+def sky_label(st):
+    if not st: return "?"
+    if st["rain"] >= 1 and st["temp"] > 0: return "Pluie"
+    f = st["sun"] / 7.5
+    base = "Grand soleil" if f >= 0.8 else "Ensoleillé" if f >= 0.55 else "Éclaircies" if f >= 0.3 else "Couvert"
+    return base + (", neige" if st["snow"] >= 2 else "")
+
+
 def main():
     now = datetime.now(TZ)
     today = now.strftime("%Y-%m-%d")
@@ -371,9 +425,9 @@ def main():
     except Exception as e:
         print(json.dumps({"error": f"open-meteo: {e}"})); return
     try:
-        m_days, _ = pack("meteofrance_seamless", 1860)
+        m_days, m_hours = pack("meteofrance_seamless", 1860)
     except Exception as e:
-        m_days = {}; errors.append(f"meteofrance model: {e}")
+        m_days = {}; m_hours = {}; errors.append(f"meteofrance model: {e}")
     try:
         s_days, s_hours = pack("best_match", 3300)
     except Exception as e:
@@ -392,6 +446,11 @@ def main():
                          summit_tmax=r1(s_days.get(t, {}).get("tmax")), summit_gust=r1(s_days.get(t, {}).get("gust"), 0),
                          models_disagree=bool(m and m.get("snow") is not None and (abs(a["snow"] - m["snow"]) >= 5 or abs((a["sun"] or 0) - (m.get("sun") or 0)) >= 3))))
 
+    for d in days:
+        st = day_stats(d["date"], a_hours, m_hours)
+        d["_st"] = st
+        d["sky"] = sky_label(st)
+
     # hourly (today..+2), 1h steps in 8h-18h window for charts
     hourly = []
     for t in sorted(a_hours):
@@ -408,12 +467,10 @@ def main():
 
     # hourly comfort score for best window
     def hscore(x):
-        sc = 60 + (x["sun"] or 0) / 60 * 25
-        sc -= max(0, (x["gust"] or 0) - 30) * 0.9
-        sc -= min(30, (x["snow"] or 0) * 8)
-        if x["vis"] is not None and x["vis"] < 2: sc -= 20
-        if (x["temp"] or 0) > 3: sc -= (x["temp"] - 3) * 3
-        if (x["temp"] or 0) < -14: sc -= (-14 - x["temp"]) * 3
+        sun = clamp((x["sun"] or 0) / 60 * 100)
+        sc = 0.45 * sun + 0.30 * f_snow(x["temp"] if x["temp"] is not None else 0) + 0.25 * f_wind(x["gust"] or 0)
+        sc -= min(15, (x["snow"] or 0) * 6)
+        if x["vis"] is not None and x["vis"] < 2: sc -= 10
         return sc
 
     idx = {d["date"]: i for i, d in enumerate(days)}
@@ -433,32 +490,33 @@ def main():
 
     # daily ski score
     for k, d in enumerate(days):
-        if d["past"]:
+        st = d.pop("_st", None)
+        if d["past"] or not st:
             continue
-        prev = [x for x in days[max(0, k - 1):k + 1]]
-        snow48 = sum((x["snow"] or 0) for x in prev)
-        why = []
-        sc = 48
-        sun = d["sun"] or 0
-        sc += sun * 3.4
-        if sun >= 6: why.append(f"{sun:.0f} h de soleil")
-        elif sun < 2: why.append("très peu de soleil")
-        g = d["gust"] or 0
-        if g >= 70: sc -= 35; why.append(f"rafales à {g:.0f} km/h (remontées à risque)")
-        elif g >= 50: sc -= 20; why.append(f"vent fort ({g:.0f} km/h en rafales)")
-        elif g >= 35: sc -= 8; why.append("vent modéré")
-        tmax = d["tmax"] if d["tmax"] is not None else 0
-        if tmax > 5: sc -= 16; why.append(f"doux ({tmax:.0f}°C) : neige lourde")
-        elif tmax > 2: sc -= 7; why.append("neige qui se transforme")
-        elif tmax < -12: sc -= 8; why.append("très froid")
-        if snow48 >= 10 and tmax < 1: sc += 16; why.insert(0, f"{snow48:.0f} cm de fraîche sur 48 h")
-        elif snow48 >= 5 and tmax < 1: sc += 8; why.insert(0, "un peu de fraîche")
-        if (d["snow"] or 0) >= 8 and sun < 3: sc -= 12; why.append("chutes de neige : visibilité réduite")
-        if d["code"] in (61, 63, 65, 80, 81, 82) and tmax > 0: sc -= 15; why.append("pluie possible")
+        snow48 = sum((x["snow"] or 0) for x in days[max(0, k - 1):k + 1])
+        S, N, W = f_sun(st["sun"]), f_snow(st["temp"], snow48, st["rain"]), f_wind(st["gust"])
+        pen = min(15, st["snow"] * 2) if st["snow"] >= 2 else 0
+        if st["vis"] is not None and st["vis"] < 2: pen = min(15, pen + 8)
+        sc = 0.45 * S + 0.30 * N + 0.25 * W - pen
         d["score"] = int(clamp(round(sc)))
-        d["verdict"] = ("Journée de rêve" if d["score"] >= 85 else "Très bonne journée" if d["score"] >= 70 else
-                        "Correct" if d["score"] >= 55 else "Moyen" if d["score"] >= 40 else "À éviter")
-        d["why"] = ", ".join(why[:4]) if why else "conditions sans particularité"
+        d["parts"] = dict(soleil=int(round(S)), neige=int(round(N)), vent=int(round(W)))
+        d["sun_day"] = r1(st["sun"]); d["temp_day"] = r1(st["temp"]); d["gust_day"] = r1(st["gust"], 0)
+        d["verdict"] = ("Journée de rêve" if d["score"] >= 85 else "Très bonne journée" if d["score"] >= 72 else
+                        "Bonne journée" if d["score"] >= 58 else "Moyenne" if d["score"] >= 42 else "À éviter")
+        why = []
+        h = st["sun"]
+        why.append(f"grand soleil ({h:.0f} h)" if h >= 6 else f"bien ensoleillé ({h:.0f} h)" if h >= 4 else
+                   f"soleil partiel ({h:.0f} h)" if h >= 2 else "ciel couvert")
+        t = st["temp"]
+        if st["rain"] >= 1 and t > 0: why.append("pluie : neige détrempée")
+        elif t <= -2: why.append("neige froide et légère" + (f", {snow48:.0f} cm de fraîche" if snow48 >= 8 else ""))
+        elif t <= 1: why.append("neige correcte" + (f", {snow48:.0f} cm de fraîche" if snow48 >= 8 else ""))
+        elif t <= 3.5: why.append("neige qui ramollit l'après-midi")
+        else: why.append(f"neige lourde ({t:.0f}°C)")
+        g = st["gust"]
+        why.append("pas de vent" if g <= 20 else "vent faible" if g <= 32 else "vent modéré" if g <= 45 else f"vent fort ({g:.0f} km/h)")
+        if st["snow"] >= 2: why.append("chutes de neige, visibilité réduite")
+        d["why"] = ", ".join(why[:4])
 
     # BERA
     be = None; be2 = None
